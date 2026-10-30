@@ -1,24 +1,200 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/data.dart';
+import '../data/inventario_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'producto_form_screen.dart';
 
-class InventarioScreen extends StatelessWidget {
+class InventarioScreen extends StatefulWidget {
   const InventarioScreen({super.key});
 
   @override
+  State<InventarioScreen> createState() => _InventarioScreenState();
+}
+
+class _InventarioScreenState extends State<InventarioScreen> {
+  InventarioStore get _store => InventarioStore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_actualizarInventario);
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_actualizarInventario);
+    super.dispose();
+  }
+
+  void _actualizarInventario() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _mostrarMensaje(String mensaje) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
+  }
+
+  Future<bool> _confirmar({
+    required String titulo,
+    required String mensaje,
+    required String textoConfirmar,
+    Color color = AppColors.blue,
+  }) async {
+    final resultado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          titulo,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+          ),
+        ),
+        content: Text(mensaje),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: color),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(textoConfirmar),
+          ),
+        ],
+      ),
+    );
+    return resultado == true;
+  }
+
+  Future<void> _abrirFormularioProducto() async {
+    final agregado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const ProductoFormScreen()));
+    if (agregado == true && mounted) {
+      _mostrarMensaje('Producto agregado al inventario.');
+    }
+  }
+
+  Future<void> _darDeBajaParcial(Producto producto) async {
+    final cantidad = await showDialog<int>(
+      context: context,
+      builder: (_) => _BajaParcialDialog(producto: producto),
+    );
+    if (cantidad == null || !mounted) return;
+
+    if (!_store.darDeBajaParcial(producto.nombre, cantidad)) {
+      _mostrarMensaje('No se pudo aplicar la baja parcial.');
+      return;
+    }
+
+    final restantes = producto.cantidad - cantidad;
+    _mostrarMensaje(
+      'Se dieron de baja $cantidad pz de ${producto.nombre}. '
+      'Quedan $restantes pz disponibles.',
+    );
+  }
+
+  Future<void> _darDeBajaTotal(Producto producto) async {
+    final confirmado = await _confirmar(
+      titulo: 'BAJA TOTAL',
+      mensaje:
+          '¿Deseas dar de baja las ${producto.cantidad} pz disponibles de '
+          '"${producto.nombre}"?\n\nEl producto quedará con 0 pz, pero '
+          'seguirá registrado en el inventario.',
+      textoConfirmar: 'DAR DE BAJA',
+      color: AppColors.error,
+    );
+    if (!confirmado || !mounted) return;
+
+    if (!_store.darDeBajaTotal(producto.nombre)) {
+      _mostrarMensaje('No se pudo aplicar la baja total.');
+      return;
+    }
+
+    _mostrarMensaje(
+      'Se dieron de baja todas las piezas de ${producto.nombre}.',
+    );
+  }
+
+  Future<void> _editarStockMinimo(Producto producto) async {
+    final nuevoMinimo = await showDialog<int>(
+      context: context,
+      builder: (_) => _EditarStockMinimoDialog(producto: producto),
+    );
+    if (nuevoMinimo == null || !mounted) return;
+
+    if (!_store.actualizarStockMinimo(producto.nombre, nuevoMinimo)) {
+      _mostrarMensaje('No se pudo actualizar el stock mínimo.');
+      return;
+    }
+
+    _mostrarMensaje(
+      'Stock mínimo de ${producto.nombre} actualizado a $nuevoMinimo pz.',
+    );
+  }
+
+  Future<void> _darDeBajaTemporal(Producto producto) async {
+    final confirmado = await _confirmar(
+      titulo: 'DAR DE BAJA TEMPORAL',
+      mensaje:
+          '¿Deseas dar de baja temporalmente "${producto.nombre}"?\n\n'
+          'El producto dejará de estar disponible en el inventario, pero '
+          'podrás reactivarlo desde la sección de bajas temporales.',
+      textoConfirmar: 'DAR DE BAJA',
+    );
+    if (!confirmado || !mounted) return;
+
+    _store.darDeBajaTemporal(producto.nombre);
+    _mostrarMensaje('${producto.nombre} dado de baja temporalmente.');
+  }
+
+  Future<void> _darDeBajaPermanente(Producto producto) async {
+    final confirmado = await _confirmar(
+      titulo: 'DAR DE BAJA PERMANENTE',
+      mensaje:
+          '¿Deseas dar de baja permanentemente "${producto.nombre}"?\n\n'
+          'El producto se eliminará del inventario y esta acción no se '
+          'puede deshacer.',
+      textoConfirmar: 'ELIMINAR',
+      color: AppColors.error,
+    );
+    if (!confirmado || !mounted) return;
+
+    _store.darDeBajaPermanente(producto.nombre);
+    _mostrarMensaje(
+      '${producto.nombre} eliminado permanentemente del inventario.',
+    );
+  }
+
+  void _reactivar(Producto producto) {
+    _store.reactivar(producto.nombre);
+    _mostrarMensaje('${producto.nombre} reactivado en el inventario.');
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final porAgotarse =
-        productosInventario.where((p) => p.porAgotarse).toList();
-    final resto =
-        productosInventario.where((p) => !p.porAgotarse).toList();
+    final activos = _store.activos;
+    final porAgotarse = activos
+        .where((producto) => producto.porAgotarse)
+        .toList(growable: false);
+    final resto = activos
+        .where((producto) => !producto.porAgotarse)
+        .toList(growable: false);
+    final bajasTemporales = _store.enBajaTemporal;
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.blue,
         foregroundColor: Colors.white,
-        onPressed: () {},
+        tooltip: 'Agregar producto',
+        onPressed: _abrirFormularioProducto,
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -46,21 +222,84 @@ class InventarioScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  for (final producto in porAgotarse) ...[
-                    _ProductoDestacado(producto: producto),
-                    const SizedBox(height: 18),
-                  ],
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Productos en existencia',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                      letterSpacing: 1,
+                  if (activos.isEmpty)
+                    const SectionCard(
+                      child: Text(
+                        'No hay productos activos en el inventario.',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    )
+                  else ...[
+                    for (final producto in porAgotarse) ...[
+                      _ProductoCard(
+                        key: ValueKey(producto.nombre),
+                        producto: producto,
+                        destacado: true,
+                        onBajaParcial: () => _darDeBajaParcial(producto),
+                        onBajaTotal: () => _darDeBajaTotal(producto),
+                        onEditarStockMinimo: () => _editarStockMinimo(producto),
+                        onBajaTemporal: () => _darDeBajaTemporal(producto),
+                        onBajaPermanente: () => _darDeBajaPermanente(producto),
+                      ),
+                    ],
+                    if (porAgotarse.isNotEmpty) const SizedBox(height: 8),
+                    const Text(
+                      'Productos en existencia',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        letterSpacing: 1,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final producto in resto) _ProductoItem(producto: producto),
+                    const SizedBox(height: 12),
+                    if (resto.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          'No hay productos adicionales en existencia.',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    else
+                      for (final producto in resto)
+                        _ProductoCard(
+                          key: ValueKey(producto.nombre),
+                          producto: producto,
+                          destacado: false,
+                          onBajaParcial: () => _darDeBajaParcial(producto),
+                          onBajaTotal: () => _darDeBajaTotal(producto),
+                          onEditarStockMinimo: () =>
+                              _editarStockMinimo(producto),
+                          onBajaTemporal: () => _darDeBajaTemporal(producto),
+                          onBajaPermanente: () =>
+                              _darDeBajaPermanente(producto),
+                        ),
+                  ],
+                  if (bajasTemporales.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Productos en baja temporal',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.warning,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Puedes reactivarlos o eliminarlos permanentemente.',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final producto in bajasTemporales) ...[
+                      _ProductoTemporal(
+                        producto: producto,
+                        onReactivar: () => _reactivar(producto),
+                        onEliminar: () => _darDeBajaPermanente(producto),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -95,15 +334,394 @@ class _Badge extends StatelessWidget {
   }
 }
 
-class _ProductoDestacado extends StatelessWidget {
-  const _ProductoDestacado({required this.producto});
+class _ProductoCard extends StatefulWidget {
+  const _ProductoCard({
+    super.key,
+    required this.producto,
+    required this.destacado,
+    required this.onBajaParcial,
+    required this.onBajaTotal,
+    required this.onEditarStockMinimo,
+    required this.onBajaTemporal,
+    required this.onBajaPermanente,
+  });
 
   final Producto producto;
+  final bool destacado;
+  final VoidCallback onBajaParcial;
+  final VoidCallback onBajaTotal;
+  final VoidCallback onEditarStockMinimo;
+  final VoidCallback onBajaTemporal;
+  final VoidCallback onBajaPermanente;
+
+  @override
+  State<_ProductoCard> createState() => _ProductoCardState();
+}
+
+class _ProductoCardState extends State<_ProductoCard> {
+  bool _expandido = false;
+
+  void _alternarExpansion() {
+    setState(() => _expandido = !_expandido);
+  }
+
+  void _accionSeleccionada(_AccionBaja accion) {
+    switch (accion) {
+      case _AccionBaja.temporal:
+        widget.onBajaTemporal();
+      case _AccionBaja.permanente:
+        widget.onBajaPermanente();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      padding: const EdgeInsets.all(20),
+    final producto = widget.producto;
+    final sinExistencias = producto.cantidad == 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: widget.destacado
+              ? AppColors.warning.withValues(alpha: 0.55)
+              : AppColors.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: _alternarExpansion,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (widget.destacado) ...[
+                            const Text(
+                              'POR AGOTARSE',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                                color: AppColors.warning,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                          ],
+                          Text(
+                            producto.nombre,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          if (producto.marca.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              producto.marca,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.8,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.blue.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${producto.cantidad} pz',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<_AccionBaja>(
+                      tooltip: 'Más opciones',
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: AppColors.textMuted,
+                      ),
+                      onSelected: _accionSeleccionada,
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: _AccionBaja.temporal,
+                          child: Row(
+                            children: [
+                              Icon(Icons.pause_circle_outline, size: 20),
+                              SizedBox(width: 10),
+                              Flexible(child: Text('Baja temporal')),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _AccionBaja.permanente,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_forever_outlined,
+                                size: 20,
+                                color: AppColors.error,
+                              ),
+                              SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  'Eliminar producto',
+                                  style: TextStyle(color: AppColors.error),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    AnimatedRotation(
+                      turns: _expandido ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: _expandido
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Divider(height: 1),
+                          const SizedBox(height: 12),
+                          if (producto.descripcion.isNotEmpty) ...[
+                            Text(
+                              producto.descripcion,
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.blue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 18,
+                                  color: AppColors.blue,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${producto.cantidad} pz disponibles',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StockInfo(
+                                  label: 'Stock mínimo',
+                                  value: '${producto.stockMinimo} pz',
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Modificar stock mínimo',
+                                onPressed: widget.onEditarStockMinimo,
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                              Expanded(
+                                child: _StockInfo(
+                                  label: 'Stock máximo',
+                                  value: '${producto.stockMaximo} pz',
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: sinExistencias
+                                      ? null
+                                      : widget.onBajaParcial,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.blue,
+                                    side: BorderSide(
+                                      color: sinExistencias
+                                          ? AppColors.border
+                                          : AppColors.blue,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Baja parcial',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: sinExistencias
+                                      ? null
+                                      : widget.onBajaTotal,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.error,
+                                    side: BorderSide(
+                                      color: sinExistencias
+                                          ? AppColors.border
+                                          : AppColors.error,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Baja total',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Parcial: retira algunas piezas. '
+                            'Total: deja el producto con 0 pz.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity, height: 0),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StockInfo extends StatelessWidget {
+  const _StockInfo({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: AppColors.navy,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductoTemporal extends StatelessWidget {
+  const _ProductoTemporal({
+    required this.producto,
+    required this.onReactivar,
+    required this.onEliminar,
+  });
+
+  final Producto producto;
+  final VoidCallback onReactivar;
+  final VoidCallback onEliminar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.45)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -113,77 +731,52 @@ class _ProductoDestacado extends StatelessWidget {
                 child: Text(
                   producto.nombre,
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.navy,
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.blue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
                 ),
-                child: Text(
-                  '${producto.cantidad}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.blue,
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'BAJA TEMPORAL',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.warning,
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          Text(
+            '${producto.cantidad} pz en resguardo',
+            style: const TextStyle(color: AppColors.textMuted),
+          ),
           const SizedBox(height: 8),
-          const Text(
-            'El texto del párrafo',
-            style: TextStyle(color: AppColors.textMuted),
-          ),
-          const Text(
-            'El texto del párrafo',
-            style: TextStyle(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 16),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {},
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.blue,
-                    side: const BorderSide(color: AppColors.blue),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Dar de baja parcial',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
+              TextButton.icon(
+                onPressed: onReactivar,
+                icon: const Icon(Icons.restore, size: 18),
+                label: const Text('REACTIVAR'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.blue),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {},
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.navy,
-                    side: const BorderSide(color: AppColors.navy),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Dar de baja total',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
+              TextButton.icon(
+                onPressed: onEliminar,
+                icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                label: const Text('ELIMINAR'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
               ),
             ],
           ),
@@ -193,41 +786,186 @@ class _ProductoDestacado extends StatelessWidget {
   }
 }
 
-class _ProductoItem extends StatelessWidget {
-  const _ProductoItem({required this.producto});
+class _BajaParcialDialog extends StatefulWidget {
+  const _BajaParcialDialog({required this.producto});
 
   final Producto producto;
 
   @override
+  State<_BajaParcialDialog> createState() => _BajaParcialDialogState();
+}
+
+class _BajaParcialDialogState extends State<_BajaParcialDialog> {
+  final _cantidad = TextEditingController(text: '1');
+  String? _error;
+
+  @override
+  void dispose() {
+    _cantidad.dispose();
+    super.dispose();
+  }
+
+  void _aplicar() {
+    final cantidad = int.tryParse(_cantidad.text.trim());
+    if (cantidad == null || cantidad <= 0) {
+      setState(() => _error = 'Ingresa una cantidad mayor a 0.');
+      return;
+    }
+    if (cantidad > widget.producto.cantidad) {
+      setState(
+        () => _error = 'Solo hay ${widget.producto.cantidad} pz disponibles.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(cantidad);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+    return AlertDialog(
+      title: const Text(
+        'BAJA PARCIAL',
+        style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
       ),
-      child: Row(
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              producto.nombre,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
-              ),
+          Text(
+            widget.producto.nombre,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Disponibles: ${widget.producto.cantidad} pz',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.blue,
             ),
           ),
-          Text(
-            '${producto.cantidad} pz',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.textMuted,
+          const SizedBox(height: 16),
+          TextField(
+            controller: _cantidad,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _aplicar(),
+            decoration: InputDecoration(
+              labelText: 'Cantidad a dar de baja',
+              errorText: _error,
             ),
           ),
         ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('CANCELAR'),
+        ),
+        ElevatedButton(onPressed: _aplicar, child: const Text('DAR DE BAJA')),
+      ],
     );
   }
 }
+
+class _EditarStockMinimoDialog extends StatefulWidget {
+  const _EditarStockMinimoDialog({required this.producto});
+
+  final Producto producto;
+
+  @override
+  State<_EditarStockMinimoDialog> createState() =>
+      _EditarStockMinimoDialogState();
+}
+
+class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
+  late final TextEditingController _stock;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _stock = TextEditingController(text: '${widget.producto.stockMinimo}');
+    _stock.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _stock.text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _stock.dispose();
+    super.dispose();
+  }
+
+  void _guardar() {
+    final valor = int.tryParse(_stock.text.trim());
+    if (valor == null || valor < 0) {
+      setState(() => _error = 'Ingresa un stock mínimo válido.');
+      return;
+    }
+    if (valor > widget.producto.stockMaximo) {
+      setState(
+        () => _error =
+            'No puede superar el stock máximo '
+            '(${widget.producto.stockMaximo} pz).',
+      );
+      return;
+    }
+    Navigator.of(context).pop(valor);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'STOCK MÍNIMO',
+        style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.producto.nombre,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Stock máximo: ${widget.producto.stockMaximo} pz',
+            style: const TextStyle(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _stock,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _guardar(),
+            decoration: InputDecoration(
+              labelText: 'Nuevo stock mínimo',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('CANCELAR'),
+        ),
+        ElevatedButton(onPressed: _guardar, child: const Text('GUARDAR')),
+      ],
+    );
+  }
+}
+
+enum _AccionBaja { temporal, permanente }

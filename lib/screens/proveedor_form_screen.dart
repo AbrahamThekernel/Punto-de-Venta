@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/data.dart';
+import '../data/proveedores_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -13,39 +13,93 @@ class ProveedorFormScreen extends StatefulWidget {
 
 class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
   final _monto = TextEditingController(text: '1020.50');
-  final _buscar = TextEditingController();
   String? _proveedorSeleccionado;
-  final List<String> _proveedores = [...proveedoresDisponibles];
+
+  ProveedoresStore get _store => ProveedoresStore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_actualizarProveedores);
+  }
 
   @override
   void dispose() {
+    _store.removeListener(_actualizarProveedores);
     _monto.dispose();
-    _buscar.dispose();
     super.dispose();
   }
 
-  void _agregarProveedor() {
-    final nombre = _buscar.text.trim().toUpperCase();
-    if (nombre.isEmpty) return;
+  void _actualizarProveedores() {
+    if (!mounted) return;
     setState(() {
-      if (!_proveedores.contains(nombre)) {
-        _proveedores.add(nombre);
+      final seleccionado = _proveedorSeleccionado;
+      if (seleccionado != null && !_store.proveedores.contains(seleccionado)) {
+        _proveedorSeleccionado = null;
       }
-      _proveedorSeleccionado = nombre;
-      _buscar.clear();
     });
+  }
+
+  Future<void> _agregarProveedor() async {
+    final nombre = await showDialog<String>(
+      context: context,
+      builder: (_) => const _AgregarProveedorDialog(),
+    );
+    if (nombre == null || !mounted) return;
+
+    if (_store.agregar(nombre)) {
+      setState(() => _proveedorSeleccionado = nombre);
+    }
+  }
+
+  Future<void> _eliminarProveedor(String proveedor) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(
+          'ELIMINAR PROVEEDOR',
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
+        ),
+        content: Text(
+          '¿Deseas eliminar a "$proveedor" de la lista de proveedores?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('ELIMINAR'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+
+    _store.eliminar(proveedor);
   }
 
   @override
   Widget build(BuildContext context) {
+    final proveedores = _store.proveedores;
+
     return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppColors.blue,
+        foregroundColor: Colors.white,
+        tooltip: 'Agregar proveedor',
+        onPressed: _agregarProveedor,
+        child: const Icon(Icons.add),
+      ),
       body: SafeArea(
         child: Column(
           children: [
             const ScreenHeader(title: 'PROVEEDORES'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                 children: [
                   const Text(
                     'DATOS DEL PROVEEDOR',
@@ -61,61 +115,60 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const SizedBox(
-                              width: 90,
-                              child: Text(
-                                'Proveedor:',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.navy,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: TextField(
-                                controller: _buscar,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                decoration: const InputDecoration(
-                                  hintText: 'Buscar...',
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _agregarProveedor,
-                              icon: const Icon(
-                                Icons.add_circle,
-                                color: AppColors.blue,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        RadioGroup<String>(
-                          groupValue: _proveedorSeleccionado,
-                          onChanged: (valor) => setState(
-                            () => _proveedorSeleccionado = valor,
+                        const Text(
+                          'Proveedor:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
                           ),
-                          child: Column(
-                            children: [
-                              for (final proveedor in _proveedores)
-                                RadioListTile<String>(
-                                  value: proveedor,
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  activeColor: AppColors.blue,
-                                  title: Text(
-                                    proveedor,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                        ),
+                        const SizedBox(height: 6),
+                        if (proveedores.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14),
+                            child: Text(
+                              'No hay proveedores registrados. '
+                              'Usa el botón + para agregar uno.',
+                              style: TextStyle(color: AppColors.textMuted),
+                            ),
+                          )
+                        else
+                          RadioGroup<String>(
+                            groupValue: _proveedorSeleccionado,
+                            onChanged: (valor) =>
+                                setState(() => _proveedorSeleccionado = valor),
+                            child: Column(
+                              children: [
+                                for (final proveedor in proveedores)
+                                  Material(
+                                    type: MaterialType.transparency,
+                                    child: RadioListTile<String>(
+                                      value: proveedor,
+                                      dense: true,
+                                      controlAffinity:
+                                          ListTileControlAffinity.leading,
+                                      contentPadding: EdgeInsets.zero,
+                                      activeColor: AppColors.blue,
+                                      title: Text(
+                                        proveedor,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      secondary: IconButton(
+                                        tooltip: 'Eliminar $proveedor',
+                                        onPressed: () =>
+                                            _eliminarProveedor(proveedor),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: AppColors.error,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -168,6 +221,71 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AgregarProveedorDialog extends StatefulWidget {
+  const _AgregarProveedorDialog();
+
+  @override
+  State<_AgregarProveedorDialog> createState() =>
+      _AgregarProveedorDialogState();
+}
+
+class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
+  final _nombre = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    super.dispose();
+  }
+
+  void _agregar() {
+    final nombre = ProveedoresStore.normalizar(_nombre.text);
+    if (nombre.isEmpty) {
+      setState(() => _error = 'Ingresa el nombre del proveedor.');
+      return;
+    }
+    if (ProveedoresStore.instance.existe(nombre)) {
+      setState(() => _error = 'El proveedor "$nombre" ya está registrado.');
+      return;
+    }
+    Navigator.of(context).pop(nombre);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'NUEVO PROVEEDOR',
+        style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.1),
+      ),
+      content: TextField(
+        controller: _nombre,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        onSubmitted: (_) => _agregar(),
+        decoration: InputDecoration(
+          labelText: 'Nombre del proveedor',
+          hintText: 'Ej. BIMBO',
+          errorText: _error,
+          errorMaxLines: 2,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('CANCELAR'),
+        ),
+        ElevatedButton(onPressed: _agregar, child: const Text('AGREGAR')),
+      ],
     );
   }
 }

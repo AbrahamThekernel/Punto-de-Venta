@@ -22,16 +22,50 @@ class ProveedorEntrega {
   final double total;
 }
 
+enum EstadoInventario { activo, bajaTemporal }
+
 class Producto {
   const Producto({
     required this.nombre,
     required this.cantidad,
-    this.porAgotarse = false,
+    this.marca = 'SIN MARCA',
+    this.stockMinimo = 5,
+    this.stockMaximo = 50,
+    this.descripcion = '',
+    this.estado = EstadoInventario.activo,
   });
 
   final String nombre;
+  final String marca;
   final int cantidad;
-  final bool porAgotarse;
+  final int stockMinimo;
+  final int stockMaximo;
+  final String descripcion;
+  final EstadoInventario estado;
+
+  bool get activo => estado == EstadoInventario.activo;
+
+  bool get porAgotarse => cantidad <= stockMinimo;
+
+  Producto copyWith({
+    String? nombre,
+    String? marca,
+    int? cantidad,
+    int? stockMinimo,
+    int? stockMaximo,
+    String? descripcion,
+    EstadoInventario? estado,
+  }) {
+    return Producto(
+      nombre: nombre ?? this.nombre,
+      marca: marca ?? this.marca,
+      cantidad: cantidad ?? this.cantidad,
+      stockMinimo: stockMinimo ?? this.stockMinimo,
+      stockMaximo: stockMaximo ?? this.stockMaximo,
+      descripcion: descripcion ?? this.descripcion,
+      estado: estado ?? this.estado,
+    );
+  }
 }
 
 const List<Venta> ventasDelDia = [
@@ -52,12 +86,69 @@ const List<ProveedorEntrega> entregasDelDia = [
 ];
 
 const List<Producto> productosInventario = [
-  Producto(nombre: 'CIGARROS MARLBORO CLAVO', cantidad: 5, porAgotarse: true),
-  Producto(nombre: 'AGUA PURIFICADA 1L', cantidad: 24),
-  Producto(nombre: 'REFRESCO COCA COLA 600ML', cantidad: 18),
-  Producto(nombre: 'GALLO FRIJOLES', cantidad: 12),
-  Producto(nombre: 'GOMITAS SKWINKLES', cantidad: 30),
-  Producto(nombre: 'PAN BLANCO GRANDE', cantidad: 8),
+  Producto(
+    nombre: 'CIGARROS MARLBORO CLAVO',
+    marca: 'MARLBORO',
+    cantidad: 5,
+    stockMinimo: 5,
+    stockMaximo: 40,
+    descripcion: 'Cajetilla de cigarros sabor clavo.',
+  ),
+  Producto(
+    nombre: 'AGUA PURIFICADA 1L',
+    marca: 'BONAFONT',
+    cantidad: 24,
+    stockMinimo: 10,
+    stockMaximo: 48,
+    descripcion: 'Botella de agua purificada de 1 litro.',
+  ),
+  Producto(
+    nombre: 'REFRESCO COCA COLA 600ML',
+    marca: 'COCA COLA',
+    cantidad: 18,
+    stockMinimo: 8,
+    stockMaximo: 36,
+    descripcion: 'Refresco de cola de 600 ml.',
+  ),
+  Producto(
+    nombre: 'GALLO FRIJOLES',
+    marca: 'GALLO',
+    cantidad: 12,
+    stockMinimo: 6,
+    stockMaximo: 24,
+    descripcion: 'Frijoles refritos en bolsa.',
+  ),
+  Producto(
+    nombre: 'GOMITAS SKWINKLES',
+    marca: 'SKWINKLES',
+    cantidad: 30,
+    stockMinimo: 10,
+    stockMaximo: 60,
+    descripcion: 'Gomitas sabor sandía.',
+  ),
+  Producto(
+    nombre: 'PAN BLANCO GRANDE',
+    marca: 'BIMBO',
+    cantidad: 8,
+    stockMinimo: 5,
+    stockMaximo: 30,
+    descripcion: 'Pan blanco de caja grande.',
+  ),
+];
+
+const List<String> marcasDisponibles = [
+  'BIMBO',
+  'BONAFONT',
+  'CAMMEL',
+  'COCA COLA',
+  'GALLO',
+  'JUMEX',
+  'LALA',
+  'MARLBORO',
+  'PALL MALL',
+  'PEPSI',
+  'SABRITAS',
+  'SKWINKLES',
 ];
 
 const List<String> proveedoresDisponibles = [
