@@ -27,10 +27,10 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppDesign.blue,
-        primary: AppDesign.blue,
+        seedColor: const Color.fromARGB(255, 78, 165, 251),
+        primary: const Color.fromARGB(255, 94, 239, 255),
         secondary: AppDesign.blueLight,
-        surface: AppDesign.surfaceLight,
+        surface: const Color.fromARGB(255, 255, 254, 254),
         brightness: Brightness.light,
       ),
       scaffoldBackgroundColor: AppDesign.backgroundLight,
@@ -63,8 +63,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppDesign.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: const Color.fromARGB(255, 107, 181, 255),
+          foregroundColor: const Color.fromARGB(255, 66, 196, 247),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
@@ -78,7 +78,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppDesign.blue,
+          foregroundColor: const Color.fromARGB(255, 32, 81, 121),
           side: const BorderSide(color: AppDesign.blue),
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
@@ -127,8 +127,8 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: base.textTheme.apply(
-        bodyColor: AppDesign.textPrimaryDark,
-        displayColor: AppDesign.textPrimaryDark,
+        bodyColor: const Color.fromARGB(255, 129, 129, 255),
+        displayColor: const Color.fromARGB(255, 165, 165, 255),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -200,7 +200,7 @@ class AppTheme {
         thickness: 1,
       ),
       iconTheme: const IconThemeData(
-        color: AppDesign.textPrimaryDark,
+        color: Color.fromARGB(255, 158, 158, 255),
       ),
     );
   }

@@ -8,13 +8,13 @@ class AppDesign {
   // Colores base
   static const Color navy = Color(0xFF0A1331);
   static const Color navyLight = Color(0xFF232A4F);
-  static const Color blue = Color(0xFF286AAD);
-  static const Color blueLight = Color(0xFF47AED3);
-  static const Color coral = Color(0xFFEDC6B9);
+  static const Color blue = Color.fromARGB(255, 63, 97, 131);
+  static const Color blueLight = Color.fromARGB(255, 122, 217, 255);
+  static const Color coral = Color.fromARGB(255, 255, 180, 156);
   static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFF9800);
+  static const Color warning = Color.fromARGB(255, 255, 43, 1);
   static const Color error = Color(0xFFF44336);
-  static const Color info = Color(0xFF2196F3);
+  static const Color info = Color.fromARGB(255, 80, 129, 170);
 
   // Colores modo claro
   static const Color backgroundLight = Color(0xFFF4F0F8);
@@ -26,7 +26,7 @@ class AppDesign {
 
   // Colores modo oscuro
   static const Color backgroundDark = Color(0xFF0F0F1E);
-  static const Color surfaceDark = Color(0xFF1A1A2E);
+  static const Color surfaceDark = Color.fromARGB(255, 42, 42, 57);
   static const Color surfaceVariantDark = Color(0xFF252542);
   static const Color textPrimaryDark = Color(0xFFE4E4E7);
   static const Color textSecondaryDark = Color(0xFFA1A1AA);
@@ -56,9 +56,9 @@ class AppDesign {
   static const double elevationXl = 18.0;
 
   // Duraciones de animación
-  static const Duration animationFast = Duration(milliseconds: 150);
-  static const Duration animationNormal = Duration(milliseconds: 300);
-  static const Duration animationSlow = Duration(milliseconds: 500);
+  static const Duration animationFast = Duration(milliseconds: 50);
+  static const Duration animationNormal = Duration(milliseconds: 100);
+  static const Duration animationSlow = Duration(milliseconds: 100);
 
   // Tipografía
   static const TextStyle heading1 = TextStyle(
@@ -128,15 +128,15 @@ class AppDesign {
   // Decoraciones comunes
   static BoxDecoration cardDecoration({bool isDark = false}) {
     return BoxDecoration(
-      color: isDark ? surfaceDark : surfaceLight,
+      color: isDark ? const Color.fromARGB(255, 124, 124, 184) : const Color.fromARGB(255, 214, 210, 210),
       borderRadius: BorderRadius.circular(radiusLg),
       border: Border.all(
-        color: isDark ? borderDark : borderLight,
+        color: isDark ? const Color.fromARGB(255, 119, 119, 174) : const Color.fromARGB(255, 143, 143, 187),
         width: 1,
       ),
       boxShadow: [
         BoxShadow(
-          color: (isDark ? Colors.black : navy).withValues(alpha: isDark ? 0.3 : 0.06),
+          color: (isDark ? const Color.fromARGB(255, 171, 159, 159) : const Color.fromARGB(255, 0, 19, 81)).withValues(alpha: isDark ? 0.3 : 0.06),
           blurRadius: elevationXl,
           offset: const Offset(0, 8),
         ),
