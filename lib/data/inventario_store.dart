@@ -14,17 +14,22 @@ class InventarioStore extends ChangeNotifier {
 
   final List<Producto> _productos = [...productosInventario];
 
+  /// Devuelve una copia de solo lectura de todos los productos.
   List<Producto> get productos => List.unmodifiable(_productos);
 
+  /// Devuelve los productos activos (disponibles en el inventario).
   List<Producto> get activos =>
       _productos.where((producto) => producto.activo).toList(growable: false);
 
+  /// Devuelve los productos que están en baja temporal.
   List<Producto> get enBajaTemporal =>
       _productos.where((producto) => !producto.activo).toList(growable: false);
 
+  /// Limpia un nombre: quita espacios extra y lo convierte a mayúsculas.
   static String _normalizar(String nombre) =>
       nombre.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
 
+  /// Busca un producto por nombre y devuelve su índice, o -1 si no existe.
   int _indiceDe(String nombre) {
     final buscado = _normalizar(nombre);
     return _productos.indexWhere(
@@ -32,6 +37,7 @@ class InventarioStore extends ChangeNotifier {
     );
   }
 
+  /// Indica si ya hay un producto registrado con ese nombre.
   bool existe(String nombre) {
     final buscado = _normalizar(nombre);
     return _productos.any(
@@ -39,6 +45,7 @@ class InventarioStore extends ChangeNotifier {
     );
   }
 
+  /// Registra un producto nuevo; devuelve false si los datos no son válidos o el nombre ya existe.
   bool agregarProducto({
     required String nombre,
     required String marca,
@@ -46,12 +53,16 @@ class InventarioStore extends ChangeNotifier {
     required int stockMaximo,
     int cantidadInicial = 0,
     String descripcion = '',
+    // NUEVO: se recibe el precio para poder calcular el total de las ventas.
+    double precio = 0,
   }) {
     final nombreNormalizado = _normalizar(nombre);
     if (nombreNormalizado.isEmpty || existe(nombreNormalizado)) return false;
     if (stockMinimo < 0 || stockMaximo < stockMinimo || cantidadInicial < 0) {
       return false;
     }
+    // NUEVO: el precio no puede ser negativo.
+    if (precio < 0) return false;
 
     _productos.add(
       Producto(
@@ -61,12 +72,14 @@ class InventarioStore extends ChangeNotifier {
         stockMinimo: stockMinimo,
         stockMaximo: stockMaximo,
         descripcion: descripcion.trim(),
+        precio: precio,
       ),
     );
     notifyListeners();
     return true;
   }
 
+  /// Descuenta cierta cantidad de piezas de un producto (baja parcial).
   bool darDeBajaParcial(String nombre, int cantidadBaja) {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
@@ -85,6 +98,7 @@ class InventarioStore extends ChangeNotifier {
     return true;
   }
 
+  /// Deja el producto con 0 piezas sin eliminarlo del inventario.
   bool darDeBajaTotal(String nombre) {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
@@ -97,6 +111,7 @@ class InventarioStore extends ChangeNotifier {
     return true;
   }
 
+  /// Actualiza el stock mínimo de un producto si el valor es válido.
   bool actualizarStockMinimo(String nombre, int nuevoMinimo) {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
@@ -109,6 +124,7 @@ class InventarioStore extends ChangeNotifier {
     return true;
   }
 
+  /// Marca un producto como baja temporal para ocultarlo del inventario activo.
   void darDeBajaTemporal(String nombre) {
     final indice = _indiceDe(nombre);
     if (indice == -1 || !_productos[indice].activo) return;
@@ -119,6 +135,7 @@ class InventarioStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vuelve a activar un producto que estaba en baja temporal.
   void reactivar(String nombre) {
     final indice = _indiceDe(nombre);
     if (indice == -1 || _productos[indice].activo) return;
@@ -129,6 +146,39 @@ class InventarioStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // NUEVO: descuenta del inventario todos los productos de una venta ya pagada.
+  // Primero valida todas las existencias y después aplica los cambios, para no
+  // dejar el inventario a medias si algún producto ya no tiene suficiente stock.
+  bool registrarVenta(Map<String, int> cantidadesVendidas) {
+    if (cantidadesVendidas.isEmpty) return false;
+
+    // Validación previa de cada producto y cantidad solicitada.
+    for (final entry in cantidadesVendidas.entries) {
+      final indice = _indiceDe(entry.key);
+      if (indice == -1) return false;
+
+      final producto = _productos[indice];
+      if (!producto.activo ||
+          entry.value <= 0 ||
+          entry.value > producto.cantidad) {
+        return false;
+      }
+    }
+
+    // Aplicación de los descuentos al inventario.
+    for (final entry in cantidadesVendidas.entries) {
+      final indice = _indiceDe(entry.key);
+      final producto = _productos[indice];
+      _productos[indice] = producto.copyWith(
+        cantidad: producto.cantidad - entry.value,
+      );
+    }
+
+    notifyListeners();
+    return true;
+  }
+
+  /// Elimina definitivamente un producto de la lista del inventario.
   void darDeBajaPermanente(String nombre) {
     final indice = _indiceDe(nombre);
     if (indice == -1) return;

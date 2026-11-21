@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+// NUEVO: se importa services para poder cerrar la aplicación desde el menú.
+import 'package:flutter/services.dart';
 
 import '../data/usuarios.dart';
+import '../data/ventas_store.dart';
 import '../main.dart';
 import '../theme/app_theme.dart';
 import 'corte_caja_screen.dart';
@@ -15,6 +18,41 @@ class HomeScreen extends StatelessWidget {
 
   final Usuario usuario;
 
+  // NUEVO: muestra una ventana modal de confirmación y, si el usuario acepta,
+  // cierra la aplicación.
+  Future<void> _salirDeLaAplicacion(BuildContext context) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(
+          'SALIR DE LA APLICACIÓN',
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
+        ),
+        content: const Text('¿En verdad deseas salir de la aplicación?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('SALIR'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar == true && context.mounted) {
+      // Cierra la aplicación (en Android cierra la actividad actual).
+      SystemNavigator.pop();
+    }
+  }
+
+  /// Construye el menú principal con las opciones permitidas para el usuario.
   @override
   Widget build(BuildContext context) {
     final items = <_MenuOption>[
@@ -109,8 +147,10 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // CAMBIO: el botón de salir ahora pide confirmación antes
+                  // de cerrar la aplicación.
                   IconButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: () => _salirDeLaAplicacion(context),
                     icon: const Icon(Icons.logout, color: AppColors.blue),
                   ),
                 ],
@@ -127,14 +167,25 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 26),
               Expanded(
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.05,
-                  children: [
-                    for (final item in disponibles) _MenuCard(item: item),
-                  ],
+                // NUEVO: la insignia del menú VENTAS se actualiza sola cada
+                // vez que se confirma una venta.
+                child: ListenableBuilder(
+                  listenable: VentasStore.instance,
+                  builder: (context, _) => GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                    childAspectRatio: 1.05,
+                    children: [
+                      for (final item in disponibles)
+                        _MenuCard(
+                          item: item,
+                          badge: item.label == 'VENTAS'
+                              ? VentasStore.instance.cantidad
+                              : null,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -142,6 +193,9 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        // CAMBIO: heroTag null desactiva la animación de desplazamiento del
+        // icono de cambio de tema entre una pantalla y otra.
+        heroTag: null,
         onPressed: () => PuntoDeVentaApp.of(context).toggleTheme(),
         backgroundColor: AppColors.blue,
         child: Icon(
@@ -169,10 +223,14 @@ class _MenuOption {
 }
 
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.item});
+  const _MenuCard({required this.item, this.badge});
 
   final _MenuOption item;
 
+  // NUEVO: cantidad de ventas confirmadas que se muestra sobre el ícono.
+  final int? badge;
+
+  /// Construye una tarjeta del menú que abre la pantalla correspondiente.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -198,13 +256,42 @@ class _MenuCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.blue.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(item.icon, size: 30, color: AppColors.blue),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.blue.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(item.icon, size: 30, color: AppColors.blue),
+                  ),
+                  // NUEVO: insignia con la cantidad de ventas confirmadas.
+                  if (badge != null && badge! > 0)
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.blue,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$badge',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 14),
               Text(

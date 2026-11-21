@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 class ProductoFormScreen extends StatefulWidget {
   const ProductoFormScreen({super.key});
 
+  /// Crea el estado del formulario de producto.
   @override
   State<ProductoFormScreen> createState() => _ProductoFormScreenState();
 }
@@ -19,21 +20,27 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
   final _stockMinimo = TextEditingController();
   final _stockMaximo = TextEditingController();
   final _cantidadInicial = TextEditingController(text: '0');
+  // NUEVO: controlador para capturar el precio unitario del producto.
+  final _precio = TextEditingController();
   final _descripcion = TextEditingController();
   TextEditingController? _marcaController;
 
+  /// Acceso rápido a la instancia compartida del inventario.
   InventarioStore get _store => InventarioStore.instance;
 
+  /// Libera los controladores de texto del formulario.
   @override
   void dispose() {
     _nombre.dispose();
     _stockMinimo.dispose();
     _stockMaximo.dispose();
     _cantidadInicial.dispose();
+    _precio.dispose();
     _descripcion.dispose();
     super.dispose();
   }
 
+  /// Valida el formulario y guarda el producto en el inventario.
   void _guardar() {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -44,6 +51,11 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
       stockMinimo: int.parse(_stockMinimo.text.trim()),
       stockMaximo: int.parse(_stockMaximo.text.trim()),
       cantidadInicial: int.tryParse(_cantidadInicial.text.trim()) ?? 0,
+      // NUEVO: se envía el precio capturado al inventario.
+      precio: double.tryParse(
+            _precio.text.trim().replaceAll(',', '.'),
+          ) ??
+          0,
       descripcion: _descripcion.text,
     );
 
@@ -59,6 +71,7 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
     Navigator.of(context).pop(true);
   }
 
+  /// Construye el formulario para registrar un producto nuevo.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -209,6 +222,32 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 14),
+                          // NUEVO: campo para el precio unitario del producto.
+                          TextFormField(
+                            controller: _precio,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Precio unitario',
+                              hintText: '0.00',
+                              prefixText: '\$ ',
+                            ),
+                            validator: (value) {
+                              final precio = double.tryParse(
+                                (value ?? '').trim().replaceAll(',', '.'),
+                              );
+                              if (precio == null) {
+                                return 'Ingresa un precio válido.';
+                              }
+                              if (precio < 0) {
+                                return 'El precio no puede ser negativo.';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 14),
                           TextFormField(

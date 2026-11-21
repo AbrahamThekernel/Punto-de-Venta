@@ -126,6 +126,7 @@ class AppDesign {
   );
 
   // Decoraciones comunes
+  /// Crea la decoración de una tarjeta (color, borde y sombra) según el tema.
   static BoxDecoration cardDecoration({bool isDark = false}) {
     return BoxDecoration(
       color: isDark ? const Color.fromARGB(255, 124, 124, 184) : const Color.fromARGB(255, 214, 210, 210),
@@ -144,6 +145,7 @@ class AppDesign {
     );
   }
 
+  /// Crea la decoración de un campo de texto según el tema.
   static BoxDecoration inputDecoration({bool isDark = false}) {
     return BoxDecoration(
       color: isDark ? surfaceVariantDark : surfaceLight,
@@ -155,6 +157,7 @@ class AppDesign {
     );
   }
 
+  /// Crea la decoración de un botón con el color indicado.
   static BoxDecoration buttonDecoration({
     required Color color,
     bool isDark = false,
@@ -166,6 +169,7 @@ class AppDesign {
   }
 
   // Sombras
+  /// Devuelve una sombra pequeña para tarjetas y elementos elevados.
   static List<BoxShadow> shadowSm({bool isDark = false}) => [
         BoxShadow(
           color: (isDark ? Colors.black : navy).withValues(alpha: isDark ? 0.4 : 0.04),
@@ -174,6 +178,7 @@ class AppDesign {
         ),
       ];
 
+  /// Devuelve una sombra mediana para tarjetas y elementos elevados.
   static List<BoxShadow> shadowMd({bool isDark = false}) => [
         BoxShadow(
           color: (isDark ? Colors.black : navy).withValues(alpha: isDark ? 0.4 : 0.06),
@@ -182,6 +187,7 @@ class AppDesign {
         ),
       ];
 
+  /// Devuelve una sombra grande para tarjetas y elementos elevados.
   static List<BoxShadow> shadowLg({bool isDark = false}) => [
         BoxShadow(
           color: (isDark ? Colors.black : navy).withValues(alpha: isDark ? 0.5 : 0.08),

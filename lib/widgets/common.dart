@@ -3,18 +3,28 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader({super.key, required this.title, this.showBack = true});
+  const ScreenHeader({
+    super.key,
+    required this.title,
+    this.showBack = true,
+    this.onBack,
+  });
 
   final String title;
   final bool showBack;
 
+  // CAMBIO: permite personalizar la acción del botón de regreso; si no se
+  // indica, se conserva el comportamiento anterior de cerrar la pantalla.
+  final VoidCallback? onBack;
+
+  /// Construye el encabezado con botón de regreso y título centrado.
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         if (showBack)
           IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: onBack ?? () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.chevron_left, size: 30),
             color: AppColors.navy,
           )
@@ -44,6 +54,7 @@ class SectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
 
+  /// Construye una tarjeta con fondo, bordes redondeados y sombra.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -85,6 +96,7 @@ class AppTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final ValueChanged<String>? onChanged;
 
+  /// Construye un campo de texto reutilizable con etiqueta y ayuda.
   @override
   Widget build(BuildContext context) {
     return TextField(

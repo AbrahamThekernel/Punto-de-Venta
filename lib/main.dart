@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
+/// Punto de entrada de la aplicación: inicia Flutter y muestra la app.
 void main() {
   runApp(const PuntoDeVentaApp());
 }
@@ -10,12 +11,14 @@ void main() {
 class PuntoDeVentaApp extends StatefulWidget {
   const PuntoDeVentaApp({super.key});
 
+  /// Busca y devuelve el estado global de [PuntoDeVentaApp] desde el contexto.
   static PuntoDeVentaAppState of(BuildContext context) {
     final state = context.findAncestorStateOfType<PuntoDeVentaAppState>();
     assert(state != null, 'No PuntoDeVentaApp found in context');
     return state!;
   }
 
+  /// Crea el estado que controla el tema de la aplicación.
   @override
   State<PuntoDeVentaApp> createState() => PuntoDeVentaAppState();
 }
@@ -23,6 +26,7 @@ class PuntoDeVentaApp extends StatefulWidget {
 class PuntoDeVentaAppState extends State<PuntoDeVentaApp> {
   ThemeMode _themeMode = ThemeMode.light;
 
+  /// Cambia entre el tema claro y oscuro y actualiza la interfaz.
   void toggleTheme() {
     setState(() {
       _themeMode =
@@ -30,6 +34,7 @@ class PuntoDeVentaAppState extends State<PuntoDeVentaApp> {
     });
   }
 
+  /// Construye la aplicación con sus temas y la pantalla inicial (splash).
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

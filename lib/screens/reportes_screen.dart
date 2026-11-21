@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 class ReportesScreen extends StatefulWidget {
   const ReportesScreen({super.key});
 
+  /// Crea el estado de la pantalla de reportes.
   @override
   State<ReportesScreen> createState() => _ReportesScreenState();
 }
@@ -14,6 +15,7 @@ class ReportesScreen extends StatefulWidget {
 class _ReportesScreenState extends State<ReportesScreen> {
   String? _periodo;
 
+  /// Construye el formulario para elegir el periodo del reporte.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

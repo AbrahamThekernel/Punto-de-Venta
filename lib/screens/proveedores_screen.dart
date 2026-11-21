@@ -8,6 +8,7 @@ import 'proveedor_form_screen.dart';
 class ProveedoresScreen extends StatelessWidget {
   const ProveedoresScreen({super.key});
 
+  /// Construye la lista de proveedores y entregas del día.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

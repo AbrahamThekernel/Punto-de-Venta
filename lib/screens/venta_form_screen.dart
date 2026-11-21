@@ -1,0 +1,340 @@
+import 'package:flutter/material.dart';
+
+import '../data/caja_store.dart';
+import '../data/data.dart';
+import '../data/inventario_store.dart';
+import '../data/ventas_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'pagos_screen.dart';
+
+// NUEVO: pantalla que permite buscar productos del inventario, elegir
+// cantidades, calcular el total y enviarlo al menú de pagos.
+class VentaFormScreen extends StatefulWidget {
+  const VentaFormScreen({super.key});
+
+  /// Crea el estado de la pantalla de nueva venta.
+  @override
+  State<VentaFormScreen> createState() => _VentaFormScreenState();
+}
+
+class _VentaFormScreenState extends State<VentaFormScreen> {
+  // NUEVO: controlador de la barra de búsqueda de productos.
+  final _busqueda = TextEditingController();
+
+  // NUEVO: guarda la cantidad elegida de cada producto usando su nombre como llave.
+  final Map<String, int> _cantidades = {};
+
+  /// Acceso rápido a la instancia compartida del inventario.
+  InventarioStore get _store => InventarioStore.instance;
+
+  /// Se suscribe a los cambios del inventario para mantener la búsqueda al día.
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_actualizarInventario);
+  }
+
+  /// Cancela la suscripción y libera el controlador de búsqueda.
+  @override
+  void dispose() {
+    _store.removeListener(_actualizarInventario);
+    _busqueda.dispose();
+    super.dispose();
+  }
+
+  // NUEVO: refresca la pantalla y descarta productos que ya no estén activos.
+  void _actualizarInventario() {
+    if (!mounted) return;
+    setState(() {
+      final disponibles = _store.activos.map((p) => p.nombre).toSet();
+      _cantidades.removeWhere((nombre, _) => !disponibles.contains(nombre));
+    });
+  }
+
+  // NUEVO: filtra los productos activos del inventario según la búsqueda.
+  List<Producto> get _productosFiltrados {
+    final consulta = _busqueda.text.trim().toUpperCase();
+    return _store.activos
+        .where((producto) {
+          if (producto.cantidad <= 0) return false;
+          if (consulta.isEmpty) return true;
+          return producto.nombre.contains(consulta) ||
+              producto.marca.contains(consulta);
+        })
+        .toList(growable: false);
+  }
+
+  // NUEVO: devuelve cuántas piezas de un producto se han seleccionado.
+  int _cantidadDe(Producto producto) => _cantidades[producto.nombre] ?? 0;
+
+  // NUEVO: calcula el total a pagar con el precio y la cantidad de cada producto.
+  double get _total {
+    var total = 0.0;
+    for (final producto in _store.activos) {
+      total += producto.precio * _cantidadDe(producto);
+    }
+    return total;
+  }
+
+  // NUEVO: convierte el carrito en líneas de venta con nombre, cantidad y
+  // precio unitario para guardar el detalle completo en el historial.
+  List<VentaLinea> get _lineasDeVenta {
+    final lineas = <VentaLinea>[];
+    for (final producto in _store.activos) {
+      final cantidad = _cantidadDe(producto);
+      if (cantidad <= 0) continue;
+      lineas.add(
+        VentaLinea(
+          producto: producto.nombre,
+          cantidad: cantidad,
+          precioUnitario: producto.precio,
+        ),
+      );
+    }
+    return lineas;
+  }
+
+  /// Muestra un mensaje temporal al usuario.
+  void _mostrarMensaje(String mensaje) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
+  }
+
+  // NUEVO: agrega una pieza al carrito sin superar las existencias.
+  void _agregar(Producto producto) {
+    final actual = _cantidadDe(producto);
+    if (actual >= producto.cantidad) {
+      _mostrarMensaje('No hay más existencias de ${producto.nombre}.');
+      return;
+    }
+    setState(() => _cantidades[producto.nombre] = actual + 1);
+  }
+
+  // NUEVO: quita una pieza del carrito.
+  void _quitar(Producto producto) {
+    final actual = _cantidadDe(producto);
+    if (actual <= 0) return;
+
+    setState(() {
+      if (actual == 1) {
+        _cantidades.remove(producto.nombre);
+      } else {
+        _cantidades[producto.nombre] = actual - 1;
+      }
+    });
+  }
+
+  // NUEVO: abre el menú de pagos con el total de la venta. Si el pago se
+  // completa, descuenta el inventario y guarda la venta en el historial.
+  Future<void> _pagar() async {
+    if (_cantidades.isEmpty) return;
+    final total = _total;
+    // CAMBIO: se toma una foto del carrito antes de abrir pagos para guardar
+    // exactamente los productos y precios que se cobraron.
+    final lineas = _lineasDeVenta;
+
+    final pago = await Navigator.of(context).push<PagoRegistrado>(
+      MaterialPageRoute(builder: (_) => PagosScreen(total: total)),
+    );
+
+    if (pago == null || !mounted) return;
+
+    final actualizado = _store.registrarVenta(
+      Map<String, int>.from(_cantidades),
+    );
+    if (!actualizado) {
+      _mostrarMensaje(
+        'No se pudo actualizar el inventario. Verifica las existencias.',
+      );
+      return;
+    }
+
+    // NUEVO: registra la venta confirmada con sus productos y medio de pago.
+    VentasStore.instance.registrarVenta(
+      medioPago: pago.medio,
+      fecha: pago.fecha,
+      lineas: lineas,
+    );
+
+    setState(() => _cantidades.clear());
+    _mostrarMensaje('Venta completada. El inventario se actualizó.');
+  }
+
+  /// Construye la pantalla de nueva venta con búsqueda, productos y total.
+  @override
+  Widget build(BuildContext context) {
+    final productos = _productosFiltrados;
+    final haySeleccion = _cantidades.isNotEmpty;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            const ScreenHeader(title: 'NUEVA VENTA'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              // NUEVO: barra de búsqueda conectada directamente al inventario.
+              child: TextField(
+                controller: _busqueda,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Buscar producto en inventario...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _busqueda.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpiar búsqueda',
+                          onPressed: () {
+                            _busqueda.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: productos.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No hay productos que coincidan con la búsqueda.',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      itemCount: productos.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final producto = productos[index];
+                        final cantidad = _cantidadDe(producto);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            producto.nombre,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${producto.marca} · '
+                            '${formatearMoneda(producto.precio)} · '
+                            '${producto.cantidad} pz disponibles',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Quitar una pieza',
+                                onPressed: cantidad == 0
+                                    ? null
+                                    : () => _quitar(producto),
+                                icon: const Icon(
+                                  Icons.remove_circle_outline,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                              SizedBox(
+                                width: 28,
+                                child: Text(
+                                  '$cantidad',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Agregar una pieza',
+                                onPressed: cantidad >= producto.cantidad
+                                    ? null
+                                    : () => _agregar(producto),
+                                icon: const Icon(
+                                  Icons.add_circle_outline,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            _buildTotal(haySeleccion),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // NUEVO: barra inferior con el total a pagar y el botón de pago.
+  Widget _buildTotal(bool haySeleccion) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'TOTAL A PAGAR',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatearMoneda(_total),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // NUEVO: botón de pago en azul leve #48CAE4 con brillo.
+              ElevatedButton(
+                onPressed: haySeleccion ? _pagar : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF48CAE4),
+                  foregroundColor: AppColors.navy,
+                  disabledBackgroundColor: AppColors.border,
+                  elevation: 8,
+                  shadowColor: const Color(0xFF48CAE4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 34,
+                    vertical: 16,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('PAGAR'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -14,6 +14,7 @@ class ProveedoresStore extends ChangeNotifier {
 
   final List<String> _proveedores = [...proveedoresDisponibles];
 
+  /// Devuelve una copia de solo lectura de la lista de proveedores.
   List<String> get proveedores => List.unmodifiable(_proveedores);
 
   /// Nombre listo para guardar/comparar: sin espacios sobrantes y en
@@ -21,6 +22,7 @@ class ProveedoresStore extends ChangeNotifier {
   static String normalizar(String nombre) =>
       nombre.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
 
+  /// Indica si un proveedor ya está registrado (sin distinguir mayúsculas).
   bool existe(String nombre) {
     final buscado = normalizar(nombre);
     return _proveedores.any((proveedor) => normalizar(proveedor) == buscado);
@@ -36,6 +38,7 @@ class ProveedoresStore extends ChangeNotifier {
     return true;
   }
 
+  /// Elimina un proveedor de la lista si existe.
   void eliminar(String nombre) {
     final buscado = normalizar(nombre);
     final indice = _proveedores.indexWhere(

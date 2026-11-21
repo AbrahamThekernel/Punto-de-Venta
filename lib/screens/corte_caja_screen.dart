@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 class CorteCajaScreen extends StatefulWidget {
   const CorteCajaScreen({super.key});
 
+  /// Crea el estado de la pantalla de corte de caja.
   @override
   State<CorteCajaScreen> createState() => _CorteCajaScreenState();
 }
@@ -17,12 +18,14 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
   final _fondo = TextEditingController();
   final _contado = TextEditingController();
 
+  /// Inicializa el campo del fondo con el valor actual de la caja.
   @override
   void initState() {
     super.initState();
     _fondo.text = _caja.fondoInicial.toStringAsFixed(2);
   }
 
+  /// Libera los controladores de texto de la pantalla.
   @override
   void dispose() {
     _fondo.dispose();
@@ -30,11 +33,14 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     super.dispose();
   }
 
+  /// Lee el efectivo contado del campo; null si el texto no es válido.
   double? get _montoContado => double.tryParse(_contado.text);
 
+  /// Da formato de hora (HH:mm) a una fecha.
   String _hora(DateTime f) =>
       '${f.hour.toString().padLeft(2, '0')}:${f.minute.toString().padLeft(2, '0')}';
 
+  /// Pide confirmación, cierra el corte y reinicia los pagos del turno.
   Future<void> _cerrar() async {
     final contado = _montoContado;
     if (contado == null) return;
@@ -81,6 +87,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Construye la pantalla con el resumen, desglose y arqueo de caja.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -120,6 +127,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Construye el resumen con la hora de apertura y el número de pagos.
   Widget _buildResumen() {
     return SectionCard(
       child: Row(
@@ -152,6 +160,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Construye el desglose de ventas por cada medio de pago.
   Widget _buildDesglose() {
     return SectionCard(
       child: Column(
@@ -220,6 +229,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Construye el arqueo de efectivo con el cálculo de sobrante o faltante.
   Widget _buildArqueo() {
     final esperado = _caja.efectivoEsperado;
     final contado = _montoContado;
@@ -316,6 +326,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Construye la lista de los últimos pagos registrados en el turno.
   Widget _buildMovimientos() {
     final recientes = _caja.pagos.reversed.take(8).toList();
 
@@ -375,6 +386,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     );
   }
 
+  /// Muestra un resumen del último corte cerrado.
   Widget _buildUltimoCorte(CorteCerrado corte) {
     final dif = corte.diferencia;
     final estado = dif == 0
@@ -403,6 +415,7 @@ class _FilaDato extends StatelessWidget {
   final String valor;
   final bool destacado;
 
+  /// Construye una fila de dato con etiqueta y valor, opcionalmente destacada.
   @override
   Widget build(BuildContext context) {
     return Padding(

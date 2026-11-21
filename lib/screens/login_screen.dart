@@ -7,6 +7,7 @@ import 'home_screen.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
+  /// Crea el estado de la pantalla de inicio de sesión.
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -17,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? _error;
 
+  /// Libera los controladores de texto al cerrar la pantalla.
   @override
   void dispose() {
     _usuario.dispose();
@@ -24,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Valida las credenciales y, si son correctas, abre el menú principal.
   void _entrar() {
     final autenticado = autenticar(_usuario.text, _contrasena.text);
     if (autenticado == null) {
@@ -37,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Construye el formulario de inicio de sesión.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -157,6 +161,7 @@ class _DarkField extends StatelessWidget {
   final IconData icon;
   final bool obscureText;
 
+  /// Construye un campo de texto oscuro con ícono y estilo del login.
   @override
   Widget build(BuildContext context) {
     return TextField(

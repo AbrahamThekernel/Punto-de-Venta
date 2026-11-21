@@ -26,14 +26,20 @@ class Usuario {
   final String contrasena;
   final Rol rol;
 
+  /// Devuelve el nombre del rol listo para mostrarse en pantalla.
   String get etiquetaRol => switch (rol) {
         Rol.administrador => 'ADMINISTRADOR',
         Rol.superusuario => 'SUPERUSUARIO',
         Rol.usuario => 'USUARIO',
       };
 
+  /// Indica si el usuario tiene rol de administrador.
   bool get esAdministrador => rol == Rol.administrador;
+
+  /// Indica si el usuario tiene rol de superusuario.
   bool get esSuperusuario => rol == Rol.superusuario;
+
+  /// Indica si el usuario tiene rol de usuario normal.
   bool get esUsuarioNormal => rol == Rol.usuario;
 
   /// Determina si el usuario puede acceder a una sección del programa.

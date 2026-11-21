@@ -1,15 +1,3 @@
-class Venta {
-  const Venta({
-    required this.numero,
-    required this.fecha,
-    required this.total,
-  });
-
-  final int numero;
-  final String fecha;
-  final double total;
-}
-
 class ProveedorEntrega {
   const ProveedorEntrega({
     required this.nombre,
@@ -33,6 +21,8 @@ class Producto {
     this.stockMaximo = 50,
     this.descripcion = '',
     this.estado = EstadoInventario.activo,
+    // NUEVO: precio unitario del producto para calcular el total de una venta.
+    this.precio = 0,
   });
 
   final String nombre;
@@ -43,10 +33,16 @@ class Producto {
   final String descripcion;
   final EstadoInventario estado;
 
+  // NUEVO: precio de venta por pieza; se usa en la pantalla de nueva venta.
+  final double precio;
+
+  /// Indica si el producto está activo en el inventario.
   bool get activo => estado == EstadoInventario.activo;
 
+  /// Indica si la existencia llegó al stock mínimo o menos.
   bool get porAgotarse => cantidad <= stockMinimo;
 
+  /// Crea una copia del producto reemplazando solo los campos indicados.
   Producto copyWith({
     String? nombre,
     String? marca,
@@ -55,6 +51,7 @@ class Producto {
     int? stockMaximo,
     String? descripcion,
     EstadoInventario? estado,
+    double? precio,
   }) {
     return Producto(
       nombre: nombre ?? this.nombre,
@@ -64,18 +61,10 @@ class Producto {
       stockMaximo: stockMaximo ?? this.stockMaximo,
       descripcion: descripcion ?? this.descripcion,
       estado: estado ?? this.estado,
+      precio: precio ?? this.precio,
     );
   }
 }
-
-const List<Venta> ventasDelDia = [
-  Venta(numero: 6, fecha: '20/09/2026, 13:00 HRS', total: 1500.00),
-  Venta(numero: 5, fecha: '20/09/2026, 12:00 HRS', total: 700.00),
-  Venta(numero: 4, fecha: '20/09/2026, 11:40 HRS', total: 150.00),
-  Venta(numero: 3, fecha: '20/09/2026, 11:35 HRS', total: 300.00),
-  Venta(numero: 2, fecha: '20/09/2026, 11:00 HRS', total: 117.00),
-  Venta(numero: 1, fecha: '20/09/2026, 10:50 HRS', total: 500.00),
-];
 
 const List<ProveedorEntrega> entregasDelDia = [
   ProveedorEntrega(
@@ -93,6 +82,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 5,
     stockMaximo: 40,
     descripcion: 'Cajetilla de cigarros sabor clavo.',
+    precio: 75.00,
   ),
   Producto(
     nombre: 'AGUA PURIFICADA 1L',
@@ -101,6 +91,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 10,
     stockMaximo: 48,
     descripcion: 'Botella de agua purificada de 1 litro.',
+    precio: 15.00,
   ),
   Producto(
     nombre: 'REFRESCO COCA COLA 600ML',
@@ -109,6 +100,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 8,
     stockMaximo: 36,
     descripcion: 'Refresco de cola de 600 ml.',
+    precio: 20.00,
   ),
   Producto(
     nombre: 'GALLO FRIJOLES',
@@ -117,6 +109,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 6,
     stockMaximo: 24,
     descripcion: 'Frijoles refritos en bolsa.',
+    precio: 25.00,
   ),
   Producto(
     nombre: 'GOMITAS SKWINKLES',
@@ -125,6 +118,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 10,
     stockMaximo: 60,
     descripcion: 'Gomitas sabor sandía.',
+    precio: 18.00,
   ),
   Producto(
     nombre: 'PAN BLANCO GRANDE',
@@ -133,6 +127,7 @@ const List<Producto> productosInventario = [
     stockMinimo: 5,
     stockMaximo: 30,
     descripcion: 'Pan blanco de caja grande.',
+    precio: 45.00,
   ),
 ];
 
@@ -173,4 +168,5 @@ const List<String> periodosReporte = [
   'DICIEMBRE',
 ];
 
+/// Da formato de moneda a un número: 1234.5 se muestra como $1234.50MXN.
 String formatearMoneda(double valor) => '\$${valor.toStringAsFixed(2)}MXN';

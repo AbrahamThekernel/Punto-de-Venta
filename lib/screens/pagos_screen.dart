@@ -6,12 +6,13 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
 class PagosScreen extends StatefulWidget {
-  /// Total a cobrar. Por ahora es un valor de ejemplo; cuando conectes
-  /// la pantalla de ventas, pásalo desde ahí: PagosScreen(total: venta.total).
+  /// Total a cobrar; la pantalla de nueva venta lo envía con los productos
+  /// seleccionados.
   const PagosScreen({super.key, this.total = 485.50});
 
   final double total;
 
+  /// Crea el estado del menú de pagos.
   @override
   State<PagosScreen> createState() => _PagosScreenState();
 }
@@ -24,7 +25,10 @@ class _PagosScreenState extends State<PagosScreen> {
   bool _esCredito = false;
   bool _pagado = false;
   bool _procesando = false;
+  // NUEVO: guarda el pago confirmado para devolverlo al menú de venta.
+  PagoRegistrado? _pago;
 
+  /// Libera los controladores de texto de la pantalla.
   @override
   void dispose() {
     _recibido.dispose();
@@ -32,13 +36,16 @@ class _PagosScreenState extends State<PagosScreen> {
     super.dispose();
   }
 
+  /// Lee el monto recibido del campo de texto; 0 si no es un número válido.
   double get _montoRecibido => double.tryParse(_recibido.text) ?? 0;
 
+  /// Calcula el cambio a devolver según el monto recibido.
   double get _cambio {
     final diferencia = _montoRecibido - widget.total;
     return diferencia > 0 ? diferencia : 0;
   }
 
+  /// Indica si el botón de cobrar está habilitado según el medio y los datos.
   bool get _puedeCobrar {
     if (_procesando) return false;
     switch (_medio) {
@@ -54,6 +61,7 @@ class _PagosScreenState extends State<PagosScreen> {
     }
   }
 
+  /// Selecciona un medio de pago y limpia los datos del formulario.
   void _seleccionar(MedioPago medio) {
     setState(() {
       _medio = medio;
@@ -63,10 +71,12 @@ class _PagosScreenState extends State<PagosScreen> {
     });
   }
 
+  /// Coloca un monto rápido en el campo de efectivo recibido.
   void _fijarRecibido(double valor) {
     setState(() => _recibido.text = valor.toStringAsFixed(2));
   }
 
+  /// Simula el cobro, registra el pago en la caja y muestra la confirmación.
   Future<void> _cobrar() async {
     setState(() => _procesando = true);
     // Aquí iría la llamada real a la terminal / servicio de pagos
@@ -75,7 +85,8 @@ class _PagosScreenState extends State<PagosScreen> {
     if (!mounted) return;
 
     final referencia = _referencia.text.trim();
-    CajaStore.instance.registrarPago(
+    // CAMBIO: se conserva el pago registrado para devolverlo con la venta.
+    final pago = CajaStore.instance.registrarPago(
       medio: _medio!,
       total: widget.total,
       recibido: _medio == MedioPago.efectivo ? _montoRecibido : null,
@@ -86,18 +97,34 @@ class _PagosScreenState extends State<PagosScreen> {
     setState(() {
       _procesando = false;
       _pagado = true;
+      _pago = pago;
     });
   }
 
+  /// Construye la pantalla de pagos (formulario o confirmación).
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const ScreenHeader(title: 'MENÚ DE PAGOS'),
-            Expanded(child: _pagado ? _buildExito() : _buildCobro()),
-          ],
+    // CAMBIO: si el pago ya se registró, al regresar se devuelve el pago para
+    // que la pantalla de nueva venta descuente el inventario y guarde la venta.
+    return PopScope(
+      canPop: !_pagado,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _pagado) {
+          Navigator.of(context).pop(_pago);
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              ScreenHeader(
+                title: 'MENÚ DE PAGOS',
+                // CAMBIO: el botón de regreso también devuelve el pago.
+                onBack: () => Navigator.of(context).pop(_pago),
+              ),
+              Expanded(child: _pagado ? _buildExito() : _buildCobro()),
+            ],
+          ),
         ),
       ),
     );
@@ -107,6 +134,7 @@ class _PagosScreenState extends State<PagosScreen> {
   // Cobro
   // ---------------------------------------------------------------------------
 
+  /// Construye la vista para elegir el medio de pago y capturar los datos.
   Widget _buildCobro() {
     return Column(
       children: [
@@ -151,6 +179,7 @@ class _PagosScreenState extends State<PagosScreen> {
     );
   }
 
+  /// Muestra el formulario correspondiente al medio de pago seleccionado.
   Widget _buildDetalle(MedioPago medio) {
     switch (medio) {
       case MedioPago.efectivo:
@@ -173,6 +202,7 @@ class _PagosScreenState extends State<PagosScreen> {
     }
   }
 
+  /// Construye la captura de efectivo con montos rápidos y cálculo de cambio.
   Widget _buildEfectivo() {
     final recibido = _montoRecibido;
     final falta = widget.total - recibido;
@@ -241,6 +271,7 @@ class _PagosScreenState extends State<PagosScreen> {
     );
   }
 
+  /// Construye la captura de datos para el pago con tarjeta.
   Widget _buildTarjeta() {
     return SectionCard(
       child: Column(
@@ -286,6 +317,7 @@ class _PagosScreenState extends State<PagosScreen> {
     );
   }
 
+  /// Construye un formulario genérico de referencia para cartera o transferencia.
   Widget _buildReferencia({
     required String titulo,
     required String ayuda,
@@ -320,6 +352,7 @@ class _PagosScreenState extends State<PagosScreen> {
     );
   }
 
+  /// Construye la barra inferior con los botones de cancelar y cobrar.
   Widget _buildBarraCobrar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -382,6 +415,7 @@ class _PagosScreenState extends State<PagosScreen> {
   // Éxito
   // ---------------------------------------------------------------------------
 
+  /// Construye la pantalla de confirmación después de registrar el pago.
   Widget _buildExito() {
     final medio = _medio!;
     final esEfectivo = medio == MedioPago.efectivo;
@@ -459,7 +493,8 @@ class _PagosScreenState extends State<PagosScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () => Navigator.of(context).maybePop(),
+              // CAMBIO: al terminar, devuelve el pago para guardar la venta.
+              onPressed: () => Navigator.of(context).pop(_pago),
               child: const Text('NUEVA VENTA'),
             ),
           ),
@@ -478,6 +513,7 @@ class _TotalCard extends StatelessWidget {
 
   final double total;
 
+  /// Construye la tarjeta que muestra el total a cobrar.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -532,6 +568,7 @@ class _MedioPagoCard extends StatelessWidget {
   final bool seleccionado;
   final VoidCallback onTap;
 
+  /// Construye la tarjeta seleccionable de un medio de pago.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -580,6 +617,7 @@ class _ChipMonto extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Construye un botón rápido para colocar un monto de efectivo.
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
@@ -613,6 +651,7 @@ class _FilaResultado extends StatelessWidget {
   final Color color;
   final Color fondo;
 
+  /// Construye una fila que muestra un resultado (faltante o cambio).
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -657,6 +696,7 @@ class _FilaResumen extends StatelessWidget {
   final String valor;
   final bool destacado;
 
+  /// Construye una fila de resumen con etiqueta y valor.
   @override
   Widget build(BuildContext context) {
     return Padding(

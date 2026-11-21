@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 class ProveedorFormScreen extends StatefulWidget {
   const ProveedorFormScreen({super.key});
 
+  /// Crea el estado del formulario de proveedores.
   @override
   State<ProveedorFormScreen> createState() => _ProveedorFormScreenState();
 }
@@ -15,14 +16,17 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
   final _monto = TextEditingController(text: '1020.50');
   String? _proveedorSeleccionado;
 
+  /// Acceso rápido a la instancia compartida de proveedores.
   ProveedoresStore get _store => ProveedoresStore.instance;
 
+  /// Se suscribe a los cambios de proveedores para refrescar la pantalla.
   @override
   void initState() {
     super.initState();
     _store.addListener(_actualizarProveedores);
   }
 
+  /// Cancela la suscripción y libera el controlador del monto.
   @override
   void dispose() {
     _store.removeListener(_actualizarProveedores);
@@ -30,6 +34,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     super.dispose();
   }
 
+  /// Refresca la pantalla y limpia la selección si el proveedor ya no existe.
   void _actualizarProveedores() {
     if (!mounted) return;
     setState(() {
@@ -40,6 +45,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     });
   }
 
+  /// Abre el diálogo para agregar un proveedor y lo selecciona al crearlo.
   Future<void> _agregarProveedor() async {
     final nombre = await showDialog<String>(
       context: context,
@@ -52,6 +58,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     }
   }
 
+  /// Pide confirmación y elimina un proveedor de la lista.
   Future<void> _eliminarProveedor(String proveedor) async {
     final confirmar = await showDialog<bool>(
       context: context,
@@ -81,6 +88,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     _store.eliminar(proveedor);
   }
 
+  /// Construye el formulario de compra y la lista de proveedores.
   @override
   Widget build(BuildContext context) {
     final proveedores = _store.proveedores;
@@ -228,6 +236,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
 class _AgregarProveedorDialog extends StatefulWidget {
   const _AgregarProveedorDialog();
 
+  /// Crea el estado del diálogo para agregar un proveedor.
   @override
   State<_AgregarProveedorDialog> createState() =>
       _AgregarProveedorDialogState();
@@ -237,12 +246,14 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
   final _nombre = TextEditingController();
   String? _error;
 
+  /// Libera el controlador del nombre del proveedor.
   @override
   void dispose() {
     _nombre.dispose();
     super.dispose();
   }
 
+  /// Valida el nombre y cierra el diálogo devolviéndolo normalizado.
   void _agregar() {
     final nombre = ProveedoresStore.normalizar(_nombre.text);
     if (nombre.isEmpty) {
@@ -256,6 +267,7 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
     Navigator.of(context).pop(nombre);
   }
 
+  /// Construye el diálogo para capturar el nombre de un proveedor nuevo.
   @override
   Widget build(BuildContext context) {
     return AlertDialog(

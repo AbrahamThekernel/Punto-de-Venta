@@ -6,6 +6,7 @@ import 'login_screen.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
+  /// Crea el estado de la pantalla de carga.
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
@@ -16,6 +17,7 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
 
+  /// Configura las animaciones y programa el cambio a la pantalla de login.
   @override
   void initState() {
     super.initState();
@@ -49,12 +51,14 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
+  /// Libera el controlador de animación al cerrar la pantalla.
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  /// Construye la pantalla de bienvenida con logo, texto y animaciones.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

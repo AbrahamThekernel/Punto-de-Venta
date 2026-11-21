@@ -10,36 +10,43 @@ import 'producto_form_screen.dart';
 class InventarioScreen extends StatefulWidget {
   const InventarioScreen({super.key});
 
+  /// Crea el estado de la pantalla de inventario.
   @override
   State<InventarioScreen> createState() => _InventarioScreenState();
 }
 
 class _InventarioScreenState extends State<InventarioScreen> {
+  /// Acceso rápido a la instancia compartida del inventario.
   InventarioStore get _store => InventarioStore.instance;
 
+  /// Se suscribe a los cambios del inventario para refrescar la pantalla.
   @override
   void initState() {
     super.initState();
     _store.addListener(_actualizarInventario);
   }
 
+  /// Cancela la suscripción al inventario al cerrar la pantalla.
   @override
   void dispose() {
     _store.removeListener(_actualizarInventario);
     super.dispose();
   }
 
+  /// Vuelve a dibujar la pantalla cuando cambia el inventario.
   void _actualizarInventario() {
     if (!mounted) return;
     setState(() {});
   }
 
+  /// Muestra un mensaje temporal (SnackBar) al usuario.
   void _mostrarMensaje(String mensaje) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
+  /// Muestra un diálogo de confirmación y devuelve true si el usuario acepta.
   Future<bool> _confirmar({
     required String titulo,
     required String mensaje,
@@ -73,6 +80,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     return resultado == true;
   }
 
+  /// Abre el formulario para agregar un producto y avisa si se agregó.
   Future<void> _abrirFormularioProducto() async {
     final agregado = await Navigator.of(
       context,
@@ -82,6 +90,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     }
   }
 
+  /// Pide una cantidad y descuenta piezas de un producto.
   Future<void> _darDeBajaParcial(Producto producto) async {
     final cantidad = await showDialog<int>(
       context: context,
@@ -101,6 +110,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
   }
 
+  /// Confirma y deja un producto con cero piezas.
   Future<void> _darDeBajaTotal(Producto producto) async {
     final confirmado = await _confirmar(
       titulo: 'BAJA TOTAL',
@@ -123,6 +133,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
   }
 
+  /// Pide un nuevo stock mínimo y lo actualiza en el inventario.
   Future<void> _editarStockMinimo(Producto producto) async {
     final nuevoMinimo = await showDialog<int>(
       context: context,
@@ -140,6 +151,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
   }
 
+  /// Confirma y marca un producto como baja temporal.
   Future<void> _darDeBajaTemporal(Producto producto) async {
     final confirmado = await _confirmar(
       titulo: 'DAR DE BAJA TEMPORAL',
@@ -155,6 +167,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
     _mostrarMensaje('${producto.nombre} dado de baja temporalmente.');
   }
 
+  /// Confirma y elimina un producto definitivamente del inventario.
   Future<void> _darDeBajaPermanente(Producto producto) async {
     final confirmado = await _confirmar(
       titulo: 'DAR DE BAJA PERMANENTE',
@@ -173,11 +186,13 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
   }
 
+  /// Reactiva un producto que estaba dado de baja temporalmente.
   void _reactivar(Producto producto) {
     _store.reactivar(producto.nombre);
     _mostrarMensaje('${producto.nombre} reactivado en el inventario.');
   }
 
+  /// Construye la lista del inventario separada en productos por agotarse, en existencia y bajas temporales.
   @override
   Widget build(BuildContext context) {
     final activos = _store.activos;
@@ -315,6 +330,7 @@ class _Badge extends StatelessWidget {
 
   final int count;
 
+  /// Construye una insignia que muestra un número entre corchetes.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -354,6 +370,7 @@ class _ProductoCard extends StatefulWidget {
   final VoidCallback onBajaTemporal;
   final VoidCallback onBajaPermanente;
 
+  /// Crea el estado de la tarjeta de producto (expandida o contraída).
   @override
   State<_ProductoCard> createState() => _ProductoCardState();
 }
@@ -361,10 +378,12 @@ class _ProductoCard extends StatefulWidget {
 class _ProductoCardState extends State<_ProductoCard> {
   bool _expandido = false;
 
+  /// Abre o cierra la información detallada de la tarjeta.
   void _alternarExpansion() {
     setState(() => _expandido = !_expandido);
   }
 
+  /// Ejecuta la acción de baja elegida en el menú de opciones.
   void _accionSeleccionada(_AccionBaja accion) {
     switch (accion) {
       case _AccionBaja.temporal:
@@ -374,6 +393,7 @@ class _ProductoCardState extends State<_ProductoCard> {
     }
   }
 
+  /// Construye la tarjeta con los datos del producto y sus acciones.
   @override
   Widget build(BuildContext context) {
     final producto = widget.producto;
@@ -676,6 +696,7 @@ class _StockInfo extends StatelessWidget {
   final String label;
   final String value;
 
+  /// Construye una columna con la etiqueta y el valor de un stock.
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -713,6 +734,7 @@ class _ProductoTemporal extends StatelessWidget {
   final VoidCallback onReactivar;
   final VoidCallback onEliminar;
 
+  /// Construye la tarjeta de un producto en baja temporal con sus acciones.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -791,6 +813,7 @@ class _BajaParcialDialog extends StatefulWidget {
 
   final Producto producto;
 
+  /// Crea el estado del diálogo de baja parcial.
   @override
   State<_BajaParcialDialog> createState() => _BajaParcialDialogState();
 }
@@ -799,12 +822,14 @@ class _BajaParcialDialogState extends State<_BajaParcialDialog> {
   final _cantidad = TextEditingController(text: '1');
   String? _error;
 
+  /// Libera el controlador de cantidad del diálogo.
   @override
   void dispose() {
     _cantidad.dispose();
     super.dispose();
   }
 
+  /// Valida la cantidad y cierra el diálogo devolviéndola.
   void _aplicar() {
     final cantidad = int.tryParse(_cantidad.text.trim());
     if (cantidad == null || cantidad <= 0) {
@@ -820,6 +845,7 @@ class _BajaParcialDialogState extends State<_BajaParcialDialog> {
     Navigator.of(context).pop(cantidad);
   }
 
+  /// Construye el diálogo para capturar la cantidad de una baja parcial.
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -877,6 +903,7 @@ class _EditarStockMinimoDialog extends StatefulWidget {
 
   final Producto producto;
 
+  /// Crea el estado del diálogo para editar el stock mínimo.
   @override
   State<_EditarStockMinimoDialog> createState() =>
       _EditarStockMinimoDialogState();
@@ -886,6 +913,7 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
   late final TextEditingController _stock;
   String? _error;
 
+  /// Precarga el campo con el stock mínimo actual y lo selecciona.
   @override
   void initState() {
     super.initState();
@@ -896,12 +924,14 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
     );
   }
 
+  /// Libera el controlador del stock mínimo.
   @override
   void dispose() {
     _stock.dispose();
     super.dispose();
   }
 
+  /// Valida el nuevo stock mínimo y cierra el diálogo con el valor.
   void _guardar() {
     final valor = int.tryParse(_stock.text.trim());
     if (valor == null || valor < 0) {
@@ -919,6 +949,7 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
     Navigator.of(context).pop(valor);
   }
 
+  /// Construye el diálogo para editar el stock mínimo.
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
