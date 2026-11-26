@@ -167,6 +167,8 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
   Widget build(BuildContext context) {
     final productos = _productosFiltrados;
     final haySeleccion = _cantidades.isNotEmpty;
+    // NUEVO: colores del modo oscuro para los textos de la lista.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       body: SafeArea(
@@ -198,10 +200,14 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
             ),
             Expanded(
               child: productos.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         'No hay productos que coincidan con la búsqueda.',
-                        style: TextStyle(color: AppColors.textMuted),
+                        style: TextStyle(
+                          color: isDark
+                              ? AppColors.paleBlue
+                              : AppColors.textMuted,
+                        ),
                       ),
                     )
                   : ListView.separated(
@@ -215,17 +221,19 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(
                             producto.nombre,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                              color: isDark ? Colors.white : AppColors.navy,
                             ),
                           ),
                           subtitle: Text(
                             '${producto.marca} · '
                             '${formatearMoneda(producto.precio)} · '
                             '${producto.cantidad} pz disponibles',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.paleBlue
+                                  : AppColors.textMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -237,9 +245,11 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                 onPressed: cantidad == 0
                                     ? null
                                     : () => _quitar(producto),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.remove_circle_outline,
-                                  color: AppColors.blue,
+                                  color: isDark
+                                      ? AppColors.paleBlue
+                                      : AppColors.blue,
                                 ),
                               ),
                               SizedBox(
@@ -247,9 +257,11 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                 child: Text(
                                   '$cantidad',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.navy,
                                   ),
                                 ),
                               ),
@@ -258,9 +270,11 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                 onPressed: cantidad >= producto.cantidad
                                     ? null
                                     : () => _agregar(producto),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.add_circle_outline,
-                                  color: AppColors.blue,
+                                  color: isDark
+                                      ? AppColors.paleBlue
+                                      : AppColors.blue,
                                 ),
                               ),
                             ],
@@ -278,6 +292,7 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
 
   // NUEVO: barra inferior con el total a pagar y el botón de pago.
   Widget _buildTotal(bool haySeleccion) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Column(
@@ -291,22 +306,24 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'TOTAL A PAGAR',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
-                        color: AppColors.textMuted,
+                        color: isDark
+                            ? AppColors.paleBlue
+                            : AppColors.textMuted,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       formatearMoneda(_total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
+                        color: isDark ? Colors.white : AppColors.navy,
                       ),
                     ),
                   ],
@@ -317,7 +334,8 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                 onPressed: haySeleccion ? _pagar : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF48CAE4),
-                  foregroundColor: AppColors.navy,
+                  // CAMBIO: en modo oscuro el texto del botón azul es negro.
+                  foregroundColor: isDark ? Colors.black : AppColors.navy,
                   disabledBackgroundColor: AppColors.border,
                   elevation: 8,
                   shadowColor: const Color(0xFF48CAE4),

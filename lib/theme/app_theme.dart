@@ -4,7 +4,7 @@ import '../design/app_design.dart';
 class AppColors {
   AppColors._();
 
-  static const Color navy = AppDesign.navy; // COLOR PRINCIPAL DEL TEXTO (AZUL MARINO OSCURO)
+  static const Color navy = Color.fromARGB(255, 5, 60, 241); // COLOR PRINCIPAL DEL TEXTO (AZUL MARINO OSCURO)
   static const Color navyLight = AppDesign.navyLight; // COLOR DE TEXTO EN MODO CLARO (AZUL MARINO MÁS CLARO)
   static const Color blue = Color.fromARGB(255, 94, 147, 200); // COLOR PRINCIPAL DE BOTONES Y ELEMENTOS DESTACADOS
   static const Color blueLight = AppDesign.blueLight; // COLOR CLARO PARA BOTONES Y DETALLES EN MODO CLARO
@@ -17,6 +17,9 @@ class AppColors {
   static const Color warning = AppDesign.warning; // COLOR PARA MENSAJES DE ADVERTENCIA
   static const Color error = AppDesign.error; // COLOR PARA MENSAJES DE ERROR
   static const Color info = Color.fromARGB(255, 70, 172, 255); // COLOR PARA MENSAJES INFORMATIVOS
+  static const Color paleBlue = AppDesign.blueLight; // COLOR AZUL PÁLIDO PARA SUBTÍTULOS, ETIQUETAS Y RESALTADOS EN MODO OSCURO
+  static const Color darkSuccess = Color.fromARGB(255, 27, 94, 32); // COLOR DE FONDO VERDE PARA EL CAMBIO EXACTO EN MODO OSCURO
+  static const Color darkError = Color.fromARGB(255, 183, 28, 28); // COLOR DE FONDO ROJO PARA EL FALTANTE EN MODO OSCURO
 }
 
 class AppTheme {
@@ -133,8 +136,8 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: base.textTheme.apply(
-        bodyColor: const Color.fromARGB(255, 246, 246, 246), // COLOR DEL TEXTO DE CONTENIDO EN MODO OSCURO
-        displayColor: const Color.fromARGB(255, 236, 236, 242), // COLOR DE TÍTULOS Y TEXTOS DESTACADOS EN MODO OSCURO
+        bodyColor: Colors.white, // COLOR DEL TEXTO DE CONTENIDO EN MODO OSCURO
+        displayColor: Colors.white, // COLOR DE TÍTULOS Y TEXTOS EN NEGRITA EN MODO OSCURO
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -155,13 +158,13 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppDesign.radiusMd),
           borderSide: const BorderSide(color: AppDesign.blueLight, width: 1.6), // COLOR DEL BORDE CUANDO EL CAMPO ESTÁ SELECCIONADO EN MODO OSCURO
         ),
-        labelStyle: const TextStyle(color: AppDesign.textSecondaryDark), // COLOR DE LAS ETIQUETAS DE LOS CAMPOS EN MODO OSCURO
-        hintStyle: const TextStyle(color: AppDesign.textSecondaryDark), // COLOR DEL TEXTO DE AYUDA DE LOS CAMPOS EN MODO OSCURO
+        labelStyle: const TextStyle(color: AppColors.paleBlue), // COLOR AZUL PÁLIDO DE LAS ETIQUETAS DE LOS CAMPOS EN MODO OSCURO
+        hintStyle: const TextStyle(color: AppColors.paleBlue), // COLOR AZUL PÁLIDO DEL TEXTO DE AYUDA DE LOS CAMPOS EN MODO OSCURO
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color.fromARGB(255, 37, 132, 169), // COLOR DE FONDO DE LOS BOTONES PRINCIPALES EN MODO OSCURO
-          foregroundColor: const Color.fromARGB(255, 36, 68, 174), // COLOR DEL TEXTO/ÍCONO DE LOS BOTONES PRINCIPALES EN MODO OSCURO
+          backgroundColor: const Color.fromARGB(255, 72, 202, 228), // COLOR AZUL CLARO DE LOS BOTONES PRINCIPALES EN MODO OSCURO (PERMITE TEXTO NEGRO LEGIBLE)
+          foregroundColor: Colors.black, // COLOR NEGRO DEL TEXTO DE LOS BOTONES AZULES EN MODO OSCURO
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
@@ -175,8 +178,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color.fromARGB(255, 42, 78, 93), // COLOR DEL TEXTO DE LOS BOTONES CON BORDE EN MODO OSCURO
-          side: const BorderSide(color: AppDesign.blueLight), // COLOR DEL BORDE DE LOS BOTONES SECUNDARIOS EN MODO OSCURO
+          foregroundColor: AppColors.paleBlue, // COLOR AZUL PÁLIDO DEL TEXTO DE LOS BOTONES CON BORDE EN MODO OSCURO
+          side: const BorderSide(color: AppColors.paleBlue), // COLOR AZUL PÁLIDO DEL BORDE DE LOS BOTONES SECUNDARIOS EN MODO OSCURO
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppDesign.radiusMd),
@@ -206,7 +209,7 @@ class AppTheme {
         thickness: 1,
       ),
       iconTheme: const IconThemeData(
-        color: Color.fromARGB(255, 56, 88, 128), // COLOR GENERAL DE LOS ÍCONOS EN MODO OSCURO
+        color: AppColors.paleBlue, // COLOR AZUL PÁLIDO GENERAL DE LOS ÍCONOS EN MODO OSCURO
       ),
     );
   }

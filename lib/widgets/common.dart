@@ -20,13 +20,16 @@ class ScreenHeader extends StatelessWidget {
   /// Construye el encabezado con botón de regreso y título centrado.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: en modo oscuro el título en negrita y el botón de regreso se
+    // muestran en blanco para que se lean sobre el fondo oscuro.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         if (showBack)
           IconButton(
             onPressed: onBack ?? () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.chevron_left, size: 30),
-            color: AppColors.navy,
+            color: isDark ? Colors.white : AppColors.navy,
           )
         else
           const SizedBox(width: 48),
@@ -34,11 +37,11 @@ class ScreenHeader extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
-              color: AppColors.navy,
+              color: isDark ? Colors.white : AppColors.navy,
             ),
           ),
         ),

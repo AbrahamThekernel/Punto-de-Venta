@@ -99,7 +99,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: AppDesign.spacingSm),
                     const Text(
-                      'DE INVENTARIO DEVS',
+                      'DE INVENTARIO',
                       style: TextStyle(
                         color: AppDesign.blueLight,
                         fontSize: 14,

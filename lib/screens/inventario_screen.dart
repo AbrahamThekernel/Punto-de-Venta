@@ -195,6 +195,8 @@ class _InventarioScreenState extends State<InventarioScreen> {
   /// Construye la lista del inventario separada en productos por agotarse, en existencia y bajas temporales.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: colores de los textos que están directamente sobre el fondo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final activos = _store.activos;
     final porAgotarse = activos
         .where((producto) => producto.porAgotarse)
@@ -258,21 +260,25 @@ class _InventarioScreenState extends State<InventarioScreen> {
                       ),
                     ],
                     if (porAgotarse.isNotEmpty) const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Productos en existencia',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: isDark ? Colors.white : AppColors.navy,
                         letterSpacing: 1,
                       ),
                     ),
                     const SizedBox(height: 12),
                     if (resto.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           'No hay productos adicionales en existencia.',
-                          style: TextStyle(color: AppColors.textMuted),
+                          style: TextStyle(
+                            color: isDark
+                                ? AppColors.paleBlue
+                                : AppColors.textMuted,
+                          ),
                         ),
                       )
                     else
@@ -301,9 +307,13 @@ class _InventarioScreenState extends State<InventarioScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Puedes reactivarlos o eliminarlos permanentemente.',
-                      style: TextStyle(color: AppColors.textMuted),
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.paleBlue
+                            : AppColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     for (final producto in bajasTemporales) ...[

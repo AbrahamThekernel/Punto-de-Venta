@@ -18,6 +18,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
   /// Construye el formulario para elegir el periodo del reporte.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: colores de los textos que están directamente sobre el fondo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -27,23 +29,23 @@ class _ReportesScreenState extends State<ReportesScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
                 children: [
-                  const Text(
+                  Text(
                     'REPORTES LISTOS PARA IMPRIMIR',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1,
-                      color: AppColors.blue,
+                      color: isDark ? AppColors.paleBlue : AppColors.blue,
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const Text(
+                  Text(
                     '¿CUÁL ES EL PERIODO DE REPORTES QUE NECESITA?',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1,
-                      color: AppColors.navy,
+                      color: isDark ? Colors.white : AppColors.navy,
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -63,7 +65,19 @@ class _ReportesScreenState extends State<ReportesScreen> {
                         DropdownButtonFormField<String>(
                           initialValue: _periodo,
                           isExpanded: true,
-                          hint: const Text('Seleccione...'),
+                          // NUEVO: el texto del campo y su ayuda se adaptan al
+                          // modo oscuro para mantener el contraste.
+                          style: TextStyle(
+                            color: isDark ? Colors.white : AppColors.navy,
+                          ),
+                          hint: Text(
+                            'Seleccione...',
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.paleBlue
+                                  : AppColors.textMuted,
+                            ),
+                          ),
                           items: [
                             for (final periodo in periodosReporte)
                               DropdownMenuItem(

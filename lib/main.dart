@@ -38,7 +38,7 @@ class PuntoDeVentaAppState extends State<PuntoDeVentaApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Sistema de Gestión de Inventario DEVS',
+      title: 'Sistema de Gestión de Inventario',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

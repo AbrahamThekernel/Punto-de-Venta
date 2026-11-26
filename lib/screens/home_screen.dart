@@ -131,16 +131,21 @@ class HomeScreen extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.blue.withValues(alpha: 0.12),
+                            // CAMBIO: en modo oscuro la insignia usa azul
+                            // pálido para destacar sobre el fondo oscuro.
+                            color: (isDark ? AppColors.paleBlue : AppColors.blue)
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             usuario.etiquetaRol,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1.2,
-                              color: AppColors.blue,
+                              color: isDark
+                                  ? AppColors.paleBlue
+                                  : AppColors.blue,
                             ),
                           ),
                         ),
@@ -151,7 +156,11 @@ class HomeScreen extends StatelessWidget {
                   // de cerrar la aplicación.
                   IconButton(
                     onPressed: () => _salirDeLaAplicacion(context),
-                    icon: const Icon(Icons.logout, color: AppColors.blue),
+                    // CAMBIO: el ícono de salir usa azul pálido en modo oscuro.
+                    icon: Icon(
+                      Icons.logout,
+                      color: isDark ? AppColors.paleBlue : AppColors.blue,
+                    ),
                   ),
                 ],
               ),
@@ -162,7 +171,8 @@ class HomeScreen extends StatelessWidget {
                   fontSize: 14,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white70 : AppColors.textMuted,
+                  // CAMBIO: los subtítulos son azul pálido en modo oscuro.
+                  color: isDark ? AppColors.paleBlue : AppColors.textMuted,
                 ),
               ),
               const SizedBox(height: 26),

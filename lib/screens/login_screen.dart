@@ -64,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'P O R  F A V O R  I D E N T I F Í Q U E S E',
+                'PORFAVOR  IDENTIFÍQUESE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.blueLight,

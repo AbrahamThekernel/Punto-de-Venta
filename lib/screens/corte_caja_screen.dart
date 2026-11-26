@@ -46,15 +46,17 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     if (contado == null) return;
 
     final diferencia = contado - _caja.efectivoEsperado;
+    // NUEVO: el título del diálogo es blanco en modo oscuro.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text(
+        title: Text(
           'CERRAR CORTE',
           style: TextStyle(
             fontWeight: FontWeight.w900,
             letterSpacing: 1.2,
-            color: AppColors.navy,
+            color: isDark ? Colors.white : AppColors.navy,
           ),
         ),
         content: Text(
@@ -231,6 +233,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
   /// Construye el arqueo de efectivo con el cálculo de sobrante o faltante.
   Widget _buildArqueo() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final esperado = _caja.efectivoEsperado;
     final contado = _montoContado;
     final diferencia = contado == null ? null : contado - esperado;
@@ -273,10 +276,10 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
             controller: _contado,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: isDark ? Colors.white : AppColors.navy,
             ),
             decoration: const InputDecoration(
               labelText: 'Efectivo contado',
@@ -328,16 +331,18 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
   /// Construye la lista de los últimos pagos registrados en el turno.
   Widget _buildMovimientos() {
+    // NUEVO: colores de los textos que están directamente sobre el fondo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final recientes = _caja.pagos.reversed.take(8).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Últimos movimientos',
           style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+            color: isDark ? Colors.white : AppColors.navy,
             letterSpacing: 1,
           ),
         ),
@@ -388,6 +393,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
   /// Muestra un resumen del último corte cerrado.
   Widget _buildUltimoCorte(CorteCerrado corte) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final dif = corte.diferencia;
     final estado = dif == 0
         ? 'cuadrado'
@@ -399,7 +405,10 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
       'Último corte: ${_hora(corte.cierre)} · '
       '${formatearMoneda(corte.totalVentas)} en ventas · $estado',
       textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+      style: TextStyle(
+        color: isDark ? AppColors.paleBlue : AppColors.textMuted,
+        fontSize: 12,
+      ),
     );
   }
 }

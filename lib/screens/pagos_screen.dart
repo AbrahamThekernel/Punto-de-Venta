@@ -136,6 +136,8 @@ class _PagosScreenState extends State<PagosScreen> {
 
   /// Construye la vista para elegir el medio de pago y capturar los datos.
   Widget _buildCobro() {
+    // NUEVO: los títulos sobre el fondo oscuro se muestran en blanco.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Expanded(
@@ -144,12 +146,12 @@ class _PagosScreenState extends State<PagosScreen> {
             children: [
               _TotalCard(total: widget.total),
               const SizedBox(height: 22),
-              const Text(
+              Text(
                 'ESCOJA EL MEDIO DE PAGO',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.2,
-                  color: AppColors.navy,
+                  color: isDark ? Colors.white : AppColors.navy,
                 ),
               ),
               const SizedBox(height: 12),
@@ -204,6 +206,7 @@ class _PagosScreenState extends State<PagosScreen> {
 
   /// Construye la captura de efectivo con montos rápidos y cálculo de cambio.
   Widget _buildEfectivo() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final recibido = _montoRecibido;
     final falta = widget.total - recibido;
 
@@ -224,10 +227,10 @@ class _PagosScreenState extends State<PagosScreen> {
             controller: _recibido,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: isDark ? Colors.white : AppColors.navy,
             ),
             decoration: const InputDecoration(
               labelText: 'Monto recibido',
@@ -252,19 +255,30 @@ class _PagosScreenState extends State<PagosScreen> {
             ],
           ),
           const SizedBox(height: 18),
+          // CAMBIO: en modo oscuro el faltante se marca con fondo rojo.
           if (recibido > 0 && falta > 0)
             _FilaResultado(
               etiqueta: 'FALTAN',
               valor: formatearMoneda(falta),
-              color: AppColors.textMuted,
-              fondo: AppColors.border.withValues(alpha: 0.5),
+              color: isDark ? Colors.white : AppColors.textMuted,
+              fondo: isDark
+                  ? AppColors.darkError
+                  : AppColors.border.withValues(alpha: 0.5),
             )
+          // CAMBIO: con monto exacto el fondo es verde; si hay cambio por
+          // devolver, el fondo es azul pálido.
           else if (recibido >= widget.total)
             _FilaResultado(
               etiqueta: 'CAMBIO',
               valor: formatearMoneda(_cambio),
-              color: AppColors.navy,
-              fondo: AppColors.coral,
+              color: isDark
+                  ? (_cambio == 0 ? Colors.white : AppColors.navy)
+                  : AppColors.navy,
+              fondo: isDark
+                  ? (_cambio == 0
+                      ? AppColors.darkSuccess
+                      : AppColors.paleBlue)
+                  : AppColors.coral,
             ),
         ],
       ),
@@ -417,6 +431,9 @@ class _PagosScreenState extends State<PagosScreen> {
 
   /// Construye la pantalla de confirmación después de registrar el pago.
   Widget _buildExito() {
+    // NUEVO: los textos sobre el fondo oscuro se muestran en blanco y azul
+    // pálido.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final medio = _medio!;
     final esEfectivo = medio == MedioPago.efectivo;
 
@@ -438,13 +455,13 @@ class _PagosScreenState extends State<PagosScreen> {
             ),
           ),
           const SizedBox(height: 22),
-          const Text(
+          Text(
             'PAGO REGISTRADO',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w900,
               letterSpacing: 1.4,
-              color: AppColors.navy,
+              color: isDark ? Colors.white : AppColors.navy,
             ),
           ),
           const SizedBox(height: 22),
@@ -476,8 +493,11 @@ class _PagosScreenState extends State<PagosScreen> {
               const SnackBar(content: Text('Imprimiendo ticket...')),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.blue,
-              side: const BorderSide(color: AppColors.blue),
+              foregroundColor:
+                  isDark ? AppColors.paleBlue : AppColors.blue,
+              side: BorderSide(
+                color: isDark ? AppColors.paleBlue : AppColors.blue,
+              ),
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -571,9 +591,16 @@ class _MedioPagoCard extends StatelessWidget {
   /// Construye la tarjeta seleccionable de un medio de pago.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: en modo oscuro la opción seleccionada se resalta con borde y
+    // fondo azul pálido.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorSeleccionado = isDark ? AppColors.paleBlue : AppColors.blue;
+    // NUEVO: en modo oscuro la tarjeta seleccionada tiene fondo oscuro, por lo
+    // que su ícono y texto usan azul pálido para conservar el contraste.
+    final resaltadoEnOscuro = isDark && seleccionado;
     return Material(
       color: seleccionado
-          ? AppColors.blue.withValues(alpha: 0.1)
+          ? colorSeleccionado.withValues(alpha: isDark ? 0.15 : 0.1)
           : AppColors.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
@@ -584,23 +611,29 @@ class _MedioPagoCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: seleccionado ? AppColors.blue : AppColors.border,
-              width: seleccionado ? 1.8 : 1,
+              color: seleccionado ? colorSeleccionado : AppColors.border,
+              width: seleccionado ? 2 : 1,
             ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(medio.icon, color: AppColors.blue, size: 26),
+              Icon(
+                medio.icon,
+                color: resaltadoEnOscuro ? AppColors.paleBlue : AppColors.blue,
+                size: 26,
+              ),
               const SizedBox(height: 6),
               Text(
                 medio.label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
-                  color: AppColors.navy,
+                  color: resaltadoEnOscuro
+                      ? AppColors.paleBlue
+                      : AppColors.navy,
                 ),
               ),
             ],
@@ -620,11 +653,15 @@ class _ChipMonto extends StatelessWidget {
   /// Construye un botón rápido para colocar un monto de efectivo.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: en modo oscuro los montos usan azul intenso para leerse mejor
+    // sobre la tarjeta clara.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isDark ? AppColors.navy : AppColors.blue;
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.blue,
-        side: const BorderSide(color: AppColors.blue),
+        foregroundColor: color,
+        side: BorderSide(color: color),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
