@@ -25,6 +25,9 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
   final _descripcion = TextEditingController();
   TextEditingController? _marcaController;
 
+  // NUEVO: las cajas de texto usan letra negra en ambos temas.
+  static const _inputTextStyle = TextStyle(color: Colors.black);
+
   /// Acceso rápido a la instancia compartida del inventario.
   InventarioStore get _store => InventarioStore.instance;
 
@@ -52,10 +55,7 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
       stockMaximo: int.parse(_stockMaximo.text.trim()),
       cantidadInicial: int.tryParse(_cantidadInicial.text.trim()) ?? 0,
       // NUEVO: se envía el precio capturado al inventario.
-      precio: double.tryParse(
-            _precio.text.trim().replaceAll(',', '.'),
-          ) ??
-          0,
+      precio: double.tryParse(_precio.text.trim().replaceAll(',', '.')) ?? 0,
       descripcion: _descripcion.text,
     );
 
@@ -74,6 +74,22 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
   /// Construye el formulario para registrar un producto nuevo.
   @override
   Widget build(BuildContext context) {
+    final baseTheme = Theme.of(context);
+    final isDark = baseTheme.brightness == Brightness.dark;
+    // NUEVO: en modo oscuro el formulario usa un fondo gris claro. Las
+    // etiquetas y el texto de las cajas son negros en ambos temas para que
+    // siempre sean legibles.
+    final formTheme = baseTheme.copyWith(
+      inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
+        fillColor: isDark ? const Color(0xFFE6E6E6) : null,
+        labelStyle: const TextStyle(color: Colors.black),
+        floatingLabelStyle: const TextStyle(color: Colors.black),
+        hintStyle: const TextStyle(color: Colors.black54),
+        prefixStyle: const TextStyle(color: Colors.black),
+        suffixIconColor: Colors.black,
+        errorStyle: const TextStyle(color: AppColors.error),
+      ),
+    );
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -85,210 +101,222 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   children: [
-                    const Text(
+                    Text(
                       'DATOS DEL PRODUCTO',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.4,
-                        color: AppColors.navy,
+                        color: isDark ? AppColors.paleBlue : AppColors.navy,
                       ),
                     ),
                     const SizedBox(height: 18),
-                    SectionCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          TextFormField(
-                            controller: _nombre,
-                            textCapitalization: TextCapitalization.characters,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Nombre del producto',
-                              hintText: 'Ej. AGUA PURIFICADA 1L',
+                    Theme(
+                      data: formTheme,
+                      child: SectionCard(
+                        color: isDark ? const Color(0xFFC9C9C9) : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFormField(
+                              controller: _nombre,
+                              style: _inputTextStyle,
+                              textCapitalization: TextCapitalization.characters,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Nombre del producto',
+                                hintText: 'Ej. AGUA PURIFICADA 1L',
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Ingresa el nombre del producto.';
+                                }
+                                if (_store.existe(value)) {
+                                  return 'Ya existe un producto con ese nombre.';
+                                }
+                                return null;
+                              },
                             ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Ingresa el nombre del producto.';
-                              }
-                              if (_store.existe(value)) {
-                                return 'Ya existe un producto con ese nombre.';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          Autocomplete<String>(
-                            optionsBuilder: (textEditingValue) {
-                              final consulta = textEditingValue.text
-                                  .trim()
-                                  .toUpperCase();
-                              if (consulta.isEmpty) return marcasDisponibles;
-                              return marcasDisponibles.where(
-                                (marca) => marca.contains(consulta),
-                              );
-                            },
-                            onSelected: (_) {},
-                            fieldViewBuilder:
-                                (
-                                  context,
-                                  controller,
-                                  focusNode,
-                                  onFieldSubmitted,
-                                ) {
-                                  _marcaController = controller;
-                                  return TextFormField(
-                                    controller: controller,
-                                    focusNode: focusNode,
-                                    textCapitalization:
-                                        TextCapitalization.characters,
+                            const SizedBox(height: 14),
+                            Autocomplete<String>(
+                              optionsBuilder: (textEditingValue) {
+                                final consulta = textEditingValue.text
+                                    .trim()
+                                    .toUpperCase();
+                                if (consulta.isEmpty) return marcasDisponibles;
+                                return marcasDisponibles.where(
+                                  (marca) => marca.contains(consulta),
+                                );
+                              },
+                              onSelected: (_) {},
+                              fieldViewBuilder:
+                                  (
+                                    context,
+                                    controller,
+                                    focusNode,
+                                    onFieldSubmitted,
+                                  ) {
+                                    _marcaController = controller;
+                                    return TextFormField(
+                                      controller: controller,
+                                      focusNode: focusNode,
+                                      style: _inputTextStyle,
+                                      textCapitalization:
+                                          TextCapitalization.characters,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Marca',
+                                        hintText: 'Buscar marca...',
+                                        suffixIcon: Icon(Icons.search),
+                                      ),
+                                      validator: (value) {
+                                        if (value == null ||
+                                            value.trim().isEmpty) {
+                                          return 'Ingresa o selecciona una marca.';
+                                        }
+                                        return null;
+                                      },
+                                    );
+                                  },
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _stockMinimo,
+                                    style: _inputTextStyle,
+                                    keyboardType: TextInputType.number,
                                     textInputAction: TextInputAction.next,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
                                     decoration: const InputDecoration(
-                                      labelText: 'Marca',
-                                      hintText: 'Buscar marca...',
-                                      suffixIcon: Icon(Icons.search),
+                                      labelText: 'Stock mínimo',
+                                      hintText: '0',
                                     ),
                                     validator: (value) {
-                                      if (value == null ||
-                                          value.trim().isEmpty) {
-                                        return 'Ingresa o selecciona una marca.';
+                                      final minimo = int.tryParse(
+                                        value?.trim() ?? '',
+                                      );
+                                      if (minimo == null) {
+                                        return 'Requerido';
+                                      }
+                                      if (minimo < 0) {
+                                        return 'Mínimo inválido';
                                       }
                                       return null;
                                     },
-                                  );
-                                },
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _stockMinimo,
-                                  keyboardType: TextInputType.number,
-                                  textInputAction: TextInputAction.next,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Stock mínimo',
-                                    hintText: '0',
                                   ),
-                                  validator: (value) {
-                                    final minimo = int.tryParse(
-                                      value?.trim() ?? '',
-                                    );
-                                    if (minimo == null) {
-                                      return 'Requerido';
-                                    }
-                                    if (minimo < 0) {
-                                      return 'Mínimo inválido';
-                                    }
-                                    return null;
-                                  },
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _stockMaximo,
-                                  keyboardType: TextInputType.number,
-                                  textInputAction: TextInputAction.next,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Stock máximo',
-                                    hintText: '50',
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _stockMaximo,
+                                    style: _inputTextStyle,
+                                    keyboardType: TextInputType.number,
+                                    textInputAction: TextInputAction.next,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Stock máximo',
+                                      hintText: '50',
+                                    ),
+                                    validator: (value) {
+                                      final maximo = int.tryParse(
+                                        value?.trim() ?? '',
+                                      );
+                                      if (maximo == null) {
+                                        return 'Requerido';
+                                      }
+                                      if (maximo <= 0) {
+                                        return 'Máximo inválido';
+                                      }
+                                      final minimo = int.tryParse(
+                                        _stockMinimo.text.trim(),
+                                      );
+                                      if (minimo != null && maximo < minimo) {
+                                        return 'Menor al mínimo';
+                                      }
+                                      return null;
+                                    },
                                   ),
-                                  validator: (value) {
-                                    final maximo = int.tryParse(
-                                      value?.trim() ?? '',
-                                    );
-                                    if (maximo == null) {
-                                      return 'Requerido';
-                                    }
-                                    if (maximo <= 0) {
-                                      return 'Máximo inválido';
-                                    }
-                                    final minimo = int.tryParse(
-                                      _stockMinimo.text.trim(),
-                                    );
-                                    if (minimo != null && maximo < minimo) {
-                                      return 'Menor al mínimo';
-                                    }
-                                    return null;
-                                  },
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            // NUEVO: campo para el precio unitario del producto.
+                            TextFormField(
+                              controller: _precio,
+                              style: _inputTextStyle,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Precio unitario',
+                                hintText: '0.00',
+                                prefixText: '\$ ',
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          // NUEVO: campo para el precio unitario del producto.
-                          TextFormField(
-                            controller: _precio,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Precio unitario',
-                              hintText: '0.00',
-                              prefixText: '\$ ',
-                            ),
-                            validator: (value) {
-                              final precio = double.tryParse(
-                                (value ?? '').trim().replaceAll(',', '.'),
-                              );
-                              if (precio == null) {
-                                return 'Ingresa un precio válido.';
-                              }
-                              if (precio < 0) {
-                                return 'El precio no puede ser negativo.';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _cantidadInicial,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.next,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            decoration: const InputDecoration(
-                              labelText: 'Cantidad inicial',
-                              hintText: '0',
-                            ),
-                            validator: (value) {
-                              if (value != null && value.trim().isNotEmpty) {
-                                final cantidad = int.tryParse(value.trim());
-                                if (cantidad == null || cantidad < 0) {
-                                  return 'Cantidad inválida';
-                                }
-                                final maximo = int.tryParse(
-                                  _stockMaximo.text.trim(),
+                              validator: (value) {
+                                final precio = double.tryParse(
+                                  (value ?? '').trim().replaceAll(',', '.'),
                                 );
-                                if (maximo != null && cantidad > maximo) {
-                                  return 'Supera el stock máximo';
+                                if (precio == null) {
+                                  return 'Ingresa un precio válido.';
                                 }
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _descripcion,
-                            textCapitalization: TextCapitalization.sentences,
-                            minLines: 2,
-                            maxLines: 4,
-                            decoration: const InputDecoration(
-                              labelText: 'Descripción (opcional)',
-                              hintText: 'Detalles del producto...',
+                                if (precio < 0) {
+                                  return 'El precio no puede ser negativo.';
+                                }
+                                return null;
+                              },
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _cantidadInicial,
+                              style: _inputTextStyle,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Cantidad inicial',
+                                hintText: '0',
+                              ),
+                              validator: (value) {
+                                if (value != null && value.trim().isNotEmpty) {
+                                  final cantidad = int.tryParse(value.trim());
+                                  if (cantidad == null || cantidad < 0) {
+                                    return 'Cantidad inválida';
+                                  }
+                                  final maximo = int.tryParse(
+                                    _stockMaximo.text.trim(),
+                                  );
+                                  if (maximo != null && cantidad > maximo) {
+                                    return 'Supera el stock máximo';
+                                  }
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _descripcion,
+                              style: _inputTextStyle,
+                              textCapitalization: TextCapitalization.sentences,
+                              minLines: 2,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                labelText: 'Descripción (opcional)',
+                                hintText: 'Detalles del producto...',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),

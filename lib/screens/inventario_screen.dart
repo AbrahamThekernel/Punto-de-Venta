@@ -66,11 +66,16 @@ class _InventarioScreenState extends State<InventarioScreen> {
         content: Text(mensaje),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('CANCELAR'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: color),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(textoConfirmar),
           ),
@@ -858,6 +863,9 @@ class _BajaParcialDialogState extends State<_BajaParcialDialog> {
   /// Construye el diálogo para capturar la cantidad de una baja parcial.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: el campo usa fondo claro y texto negro en ambos temas para
+    // combinarse con el fondo claro del diálogo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AlertDialog(
       title: const Text(
         'BAJA PARCIAL',
@@ -886,6 +894,7 @@ class _BajaParcialDialogState extends State<_BajaParcialDialog> {
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: const TextStyle(color: Colors.black),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -893,16 +902,28 @@ class _BajaParcialDialogState extends State<_BajaParcialDialog> {
             decoration: InputDecoration(
               labelText: 'Cantidad a dar de baja',
               errorText: _error,
+              filled: true,
+              fillColor: isDark ? const Color(0xFFF5F5F5) : null,
+              labelStyle: const TextStyle(color: Colors.black54),
+              hintStyle: const TextStyle(color: Colors.black38),
             ),
           ),
         ],
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(foregroundColor: Colors.black),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('CANCELAR'),
         ),
-        ElevatedButton(onPressed: _aplicar, child: const Text('DAR DE BAJA')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          ),
+          onPressed: _aplicar,
+          child: const Text('DAR DE BAJA'),
+        ),
       ],
     );
   }
@@ -962,6 +983,9 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
   /// Construye el diálogo para editar el stock mínimo.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: el campo usa fondo claro y texto negro en ambos temas para
+    // combinarse con el fondo claro del diálogo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AlertDialog(
       title: const Text(
         'STOCK MÍNIMO',
@@ -987,6 +1011,7 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: const TextStyle(color: Colors.black),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -994,16 +1019,28 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
             decoration: InputDecoration(
               labelText: 'Nuevo stock mínimo',
               errorText: _error,
+              filled: true,
+              fillColor: isDark ? const Color(0xFFF5F5F5) : null,
+              labelStyle: const TextStyle(color: Colors.black54),
+              hintStyle: const TextStyle(color: Colors.black38),
             ),
           ),
         ],
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(foregroundColor: Colors.black),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('CANCELAR'),
         ),
-        ElevatedButton(onPressed: _guardar, child: const Text('GUARDAR')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          ),
+          onPressed: _guardar,
+          child: const Text('GUARDAR'),
+        ),
       ],
     );
   }

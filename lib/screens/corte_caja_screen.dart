@@ -46,17 +46,16 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     if (contado == null) return;
 
     final diferencia = contado - _caja.efectivoEsperado;
-    // NUEVO: el título del diálogo es blanco en modo oscuro.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // NUEVO: el diálogo usa fondo claro y texto negro en ambos temas.
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
+        title: const Text(
           'CERRAR CORTE',
           style: TextStyle(
             fontWeight: FontWeight.w900,
             letterSpacing: 1.2,
-            color: isDark ? Colors.white : AppColors.navy,
+            color: Colors.black,
           ),
         ),
         content: Text(
@@ -64,15 +63,21 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
           'Efectivo esperado: ${formatearMoneda(_caja.efectivoEsperado)}\n'
           'Efectivo contado: ${formatearMoneda(contado)}\n'
           'Diferencia: ${formatearMoneda(diferencia.abs())}'
-          '${diferencia == 0 ? '' : diferencia > 0 ? ' (sobrante)' : ' (faltante)'}\n\n'
+          '${diferencia == 0
+              ? ''
+              : diferencia > 0
+              ? ' (sobrante)'
+              : ' (faltante)'}\n\n'
           'Al cerrar, los pagos del turno se reinician en cero.',
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('CANCELAR'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('CERRAR CORTE'),
           ),
@@ -84,9 +89,8 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
     _caja.cerrarCorte(contado);
     _contado.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Corte de caja cerrado.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Corte de caja cerrado.')));
   }
 
   /// Construye la pantalla con el resumen, desglose y arqueo de caja.
@@ -304,8 +308,8 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                     diferencia == 0
                         ? 'CAJA CUADRADA'
                         : diferencia > 0
-                            ? 'SOBRANTE'
-                            : 'FALTANTE',
+                        ? 'SOBRANTE'
+                        : 'FALTANTE',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
@@ -398,8 +402,8 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     final estado = dif == 0
         ? 'cuadrado'
         : dif > 0
-            ? 'sobrante ${formatearMoneda(dif)}'
-            : 'faltante ${formatearMoneda(dif.abs())}';
+        ? 'sobrante ${formatearMoneda(dif)}'
+        : 'faltante ${formatearMoneda(dif.abs())}';
 
     return Text(
       'Último corte: ${_hora(corte.cierre)} · '

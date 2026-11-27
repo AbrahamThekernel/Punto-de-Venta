@@ -31,13 +31,15 @@ class HomeScreen extends StatelessWidget {
         content: const Text('¿En verdad deseas salir de la aplicación?'),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('CANCELAR'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('SALIR'),
@@ -133,8 +135,9 @@ class HomeScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             // CAMBIO: en modo oscuro la insignia usa azul
                             // pálido para destacar sobre el fondo oscuro.
-                            color: (isDark ? AppColors.paleBlue : AppColors.blue)
-                                .withValues(alpha: 0.12),
+                            color:
+                                (isDark ? AppColors.paleBlue : AppColors.blue)
+                                    .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -249,9 +252,9 @@ class _MenuCard extends StatelessWidget {
       elevation: 0,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: item.builder),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: item.builder)),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),

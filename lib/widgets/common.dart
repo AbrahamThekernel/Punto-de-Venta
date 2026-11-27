@@ -52,10 +52,13 @@ class ScreenHeader extends StatelessWidget {
 }
 
 class SectionCard extends StatelessWidget {
-  const SectionCard({super.key, required this.child, this.padding});
+  const SectionCard({super.key, required this.child, this.padding, this.color});
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  // CAMBIO: permite usar un fondo distinto (por ejemplo, gris en el
+  // formulario de producto en modo oscuro).
+  final Color? color;
 
   /// Construye una tarjeta con fondo, bordes redondeados y sombra.
   @override
@@ -64,7 +67,7 @@ class SectionCard extends StatelessWidget {
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: color ?? AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(

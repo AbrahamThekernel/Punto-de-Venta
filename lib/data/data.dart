@@ -1,13 +1,33 @@
 class ProveedorEntrega {
   const ProveedorEntrega({
+    required this.id,
     required this.nombre,
     required this.fecha,
+    required this.productos,
     required this.total,
   });
 
+  final int id;
   final String nombre;
   final String fecha;
+  final String productos;
   final double total;
+
+  /// Crea una copia de la entrega reemplazando solo los campos indicados.
+  ProveedorEntrega copyWith({
+    String? nombre,
+    String? fecha,
+    String? productos,
+    double? total,
+  }) {
+    return ProveedorEntrega(
+      id: id,
+      nombre: nombre ?? this.nombre,
+      fecha: fecha ?? this.fecha,
+      productos: productos ?? this.productos,
+      total: total ?? this.total,
+    );
+  }
 }
 
 enum EstadoInventario { activo, bajaTemporal }
@@ -65,14 +85,6 @@ class Producto {
     );
   }
 }
-
-const List<ProveedorEntrega> entregasDelDia = [
-  ProveedorEntrega(
-    nombre: 'BIMBO',
-    fecha: '20/09/2026 - 10:00 HRS',
-    total: 1500.00,
-  ),
-];
 
 const List<Producto> productosInventario = [
   Producto(
@@ -144,13 +156,6 @@ const List<String> marcasDisponibles = [
   'PEPSI',
   'SABRITAS',
   'SKWINKLES',
-];
-
-const List<String> proveedoresDisponibles = [
-  'BIMBO',
-  'CAMMEL',
-  'MARLBORO',
-  'PALL MALL',
 ];
 
 const List<String> periodosReporte = [

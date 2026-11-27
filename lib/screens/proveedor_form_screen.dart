@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../data/data.dart';
 import '../data/proveedores_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
 class ProveedorFormScreen extends StatefulWidget {
-  const ProveedorFormScreen({super.key});
+  const ProveedorFormScreen({super.key, this.entrega});
+
+  // NUEVO: si se recibe una compra, el formulario trabaja en modo edición.
+  final ProveedorEntrega? entrega;
 
   /// Crea el estado del formulario de proveedores.
   @override
@@ -13,20 +18,63 @@ class ProveedorFormScreen extends StatefulWidget {
 }
 
 class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
-  final _monto = TextEditingController(text: '1020.50');
+  late final TextEditingController _monto;
   String? _proveedorSeleccionado;
+
+  // NUEVO: productos del inventario elegidos para la compra.
+  final Set<String> _productosSeleccionados = <String>{};
 
   /// Acceso rápido a la instancia compartida de proveedores.
   ProveedoresStore get _store => ProveedoresStore.instance;
 
-  /// Se suscribe a los cambios de proveedores para refrescar la pantalla.
+  /// Productos que se pueden elegir: los de la marca del proveedor o, si el
+  /// proveedor no tiene marca en inventario, todos los productos.
+  List<Producto> get _productosDisponibles {
+    final proveedor = _proveedorSeleccionado;
+    if (proveedor == null) return const <Producto>[];
+    final deMarca = _store.productosDe(proveedor);
+    return deMarca.isEmpty ? _store.todosLosProductos : deMarca;
+  }
+
+  /// Indica si el proveedor elegido no tiene productos propios en inventario
+  /// y por eso se muestran todos los productos disponibles.
+  bool get _muestraTodoElInventario {
+    final proveedor = _proveedorSeleccionado;
+    return proveedor != null && _store.productosDe(proveedor).isEmpty;
+  }
+
+  /// Precarga los datos de la compra cuando se edita y se suscribe a la lista
+  /// de proveedores para refrescar la pantalla.
   @override
   void initState() {
     super.initState();
+    final entrega = widget.entrega;
+    _monto = TextEditingController(
+      text: entrega == null ? '' : entrega.total.toStringAsFixed(2),
+    );
+    _proveedorSeleccionado = entrega?.nombre;
+    if (_proveedorSeleccionado != null &&
+        !_store.proveedores.contains(_proveedorSeleccionado)) {
+      _proveedorSeleccionado = null;
+    }
+    // NUEVO: al editar, marca los productos que siguen existiendo en el
+    // inventario del proveedor seleccionado.
+    if (entrega != null) {
+      final disponibles = _productosDisponibles
+          .map((producto) => producto.nombre)
+          .toSet();
+      for (final linea in entrega.productos.split('\n')) {
+        final nombre = linea.trim();
+        if (disponibles.contains(nombre)) {
+          _productosSeleccionados.add(nombre);
+        }
+      }
+    }
+    _monto.addListener(_refrescarBoton);
     _store.addListener(_actualizarProveedores);
   }
 
-  /// Cancela la suscripción y libera el controlador del monto.
+  /// Cancela la suscripción y libera los controladores.
   @override
   void dispose() {
     _store.removeListener(_actualizarProveedores);
@@ -34,13 +82,89 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     super.dispose();
   }
 
-  /// Refresca la pantalla y limpia la selección si el proveedor ya no existe.
+  /// Vuelve a evaluar si el botón ACEPTAR ya puede habilitarse.
+  void _refrescarBoton() {
+    if (mounted) setState(() {});
+  }
+
+  /// Refresca la pantalla, limpia la selección si el proveedor ya no existe y
+  /// descarta productos que hayan salido del inventario.
   void _actualizarProveedores() {
     if (!mounted) return;
     setState(() {
       final seleccionado = _proveedorSeleccionado;
       if (seleccionado != null && !_store.proveedores.contains(seleccionado)) {
         _proveedorSeleccionado = null;
+        _productosSeleccionados.clear();
+        return;
+      }
+      final disponibles = _productosDisponibles
+          .map((producto) => producto.nombre)
+          .toSet();
+      _productosSeleccionados.removeWhere(
+        (nombre) => !disponibles.contains(nombre),
+      );
+    });
+  }
+
+  /// ACEPTAR solo se habilita con proveedor, al menos un producto y monto
+  /// válido.
+  bool get _puedeAceptar {
+    final monto = double.tryParse(_monto.text.trim().replaceAll(',', '.'));
+    return _proveedorSeleccionado != null &&
+        _productosSeleccionados.isNotEmpty &&
+        monto != null &&
+        monto > 0;
+  }
+
+  /// Productos elegidos en el orden en que aparecen en el inventario.
+  String get _productosParaGuardar => _productosDisponibles
+      .where((producto) => _productosSeleccionados.contains(producto.nombre))
+      .map((producto) => producto.nombre)
+      .join('\n');
+
+  /// Guarda la compra nueva o actualiza la compra que se está editando.
+  void _aceptar() {
+    if (!_puedeAceptar) return;
+    final monto = double.parse(_monto.text.trim().replaceAll(',', '.'));
+    final entrega = widget.entrega;
+    if (entrega == null) {
+      _store.registrarEntrega(
+        nombre: _proveedorSeleccionado!,
+        productos: _productosParaGuardar,
+        total: monto,
+      );
+    } else {
+      _store.actualizarEntrega(
+        id: entrega.id,
+        nombre: _proveedorSeleccionado!,
+        productos: _productosParaGuardar,
+        total: monto,
+      );
+    }
+    Navigator.of(context).pop();
+  }
+
+  /// Cambia el proveedor y descarta los productos que no sean suyos.
+  void _seleccionarProveedor(String? proveedor) {
+    setState(() {
+      _proveedorSeleccionado = proveedor;
+      final disponibles = _productosDisponibles
+          .map((producto) => producto.nombre)
+          .toSet();
+      _productosSeleccionados.removeWhere(
+        (nombre) => !disponibles.contains(nombre),
+      );
+    });
+  }
+
+  /// Marca o desmarca un producto del inventario.
+  void _alternarProducto(String nombre, bool seleccionado) {
+    setState(() {
+      if (seleccionado) {
+        _productosSeleccionados.add(nombre);
+      } else {
+        _productosSeleccionados.remove(nombre);
       }
     });
   }
@@ -54,7 +178,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     if (nombre == null || !mounted) return;
 
     if (_store.agregar(nombre)) {
-      setState(() => _proveedorSeleccionado = nombre);
+      _seleccionarProveedor(nombre);
     }
   }
 
@@ -72,11 +196,16 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('CANCELAR'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('ELIMINAR'),
           ),
@@ -88,10 +217,88 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     _store.eliminar(proveedor);
   }
 
+  /// Construye la selección de productos del inventario según el proveedor.
+  Widget _construirProductos() {
+    final proveedor = _proveedorSeleccionado;
+    if (proveedor == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 10),
+        child: Text(
+          'Selecciona un proveedor para elegir los productos que se '
+          'compraron.',
+          style: TextStyle(color: AppColors.textMuted),
+        ),
+      );
+    }
+
+    final productos = _productosDisponibles;
+    if (productos.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 10),
+        child: Text(
+          'No hay productos registrados en el inventario.',
+          style: TextStyle(color: AppColors.textMuted),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_muestraTodoElInventario)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Este proveedor no tiene una marca en inventario; se muestran '
+              'todos los productos.',
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        for (final producto in productos)
+          Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              value: _productosSeleccionados.contains(producto.nombre),
+              onChanged: (valor) =>
+                  _alternarProducto(producto.nombre, valor ?? false),
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              activeColor: AppColors.blue,
+              checkColor: Colors.white,
+              side: const BorderSide(color: Colors.black38),
+              title: Text(
+                producto.nombre,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black,
+                ),
+              ),
+              subtitle: Text(
+                'Existencia: ${producto.cantidad} • '
+                '${formatearMoneda(producto.precio)}',
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   /// Construye el formulario de compra y la lista de proveedores.
   @override
   Widget build(BuildContext context) {
     final proveedores = _store.proveedores;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // NUEVO: sobre el fondo oscuro las etiquetas externas usan blanco.
+    final colorEtiqueta = isDark ? Colors.white : AppColors.navy;
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
@@ -109,13 +316,13 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                 children: [
-                  const Text(
+                  Text(
                     'DATOS DEL PROVEEDOR',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.4,
-                      color: AppColors.navy,
+                      color: colorEtiqueta,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -123,28 +330,55 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Proveedor:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
-                          ),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Proveedor:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                            ),
+                            // NUEVO: botón visible para agregar proveedores
+                            // desde la tarjeta de datos.
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.blue,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Arial',
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                              onPressed: _agregarProveedor,
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('AGREGAR'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         if (proveedores.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 14),
                             child: Text(
-                              'No hay proveedores registrados. '
-                              'Usa el botón + para agregar uno.',
+                              'No hay proveedores registrados. Agrega '
+                              'productos en Inventario o usa AGREGAR para '
+                              'crear uno.',
                               style: TextStyle(color: AppColors.textMuted),
                             ),
                           )
                         else
                           RadioGroup<String>(
                             groupValue: _proveedorSeleccionado,
-                            onChanged: (valor) =>
-                                setState(() => _proveedorSeleccionado = valor),
+                            onChanged: _seleccionarProveedor,
                             child: Column(
                               children: [
                                 for (final proveedor in proveedores)
@@ -161,17 +395,33 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                                         proveedor,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
+                                          color: Colors.black,
                                         ),
                                       ),
-                                      secondary: IconButton(
-                                        tooltip: 'Eliminar $proveedor',
-                                        onPressed: () =>
-                                            _eliminarProveedor(proveedor),
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: AppColors.error,
-                                        ),
-                                      ),
+                                      // NUEVO: las marcas del inventario se
+                                      // administran desde Inventario; solo los
+                                      // proveedores manuales se pueden borrar.
+                                      secondary:
+                                          _store.esDeInventario(proveedor)
+                                          ? const Tooltip(
+                                              message:
+                                                  'Se administra desde '
+                                                  'Inventario',
+                                              child: Icon(
+                                                Icons.inventory_2_outlined,
+                                                color: AppColors.textMuted,
+                                                size: 20,
+                                              ),
+                                            )
+                                          : IconButton(
+                                              tooltip: 'Eliminar $proveedor',
+                                              onPressed: () =>
+                                                  _eliminarProveedor(proveedor),
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                color: AppColors.error,
+                                              ),
+                                            ),
                                     ),
                                   ),
                               ],
@@ -181,28 +431,45 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Productos a comprar:',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Productos a comprar:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: colorEtiqueta,
+                          ),
+                        ),
+                      ),
+                      if (_proveedorSeleccionado != null)
+                        Text(
+                          '${_productosSeleccionados.length} '
+                          'seleccionado${_productosSeleccionados.length == 1 ? '' : 's'}',
+                          style: TextStyle(
+                            color: colorEtiqueta,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 10),
-                  const SectionCard(
-                    child: Text(
-                      'Seleccione los productos del proveedor para agregarlos a la compra.',
-                      style: TextStyle(color: AppColors.textMuted),
+                  SectionCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
+                    child: _construirProductos(),
                   ),
                   const SizedBox(height: 18),
                   Row(
                     children: [
-                      const Text(
+                      Text(
                         'Monto de la compra:',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          color: colorEtiqueta,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -212,6 +479,11 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
                           textAlign: TextAlign.end,
                           decoration: const InputDecoration(hintText: '0.00'),
                         ),
@@ -220,7 +492,8 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                   ),
                   const SizedBox(height: 28),
                   ElevatedButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    // NUEVO: se deshabilita hasta capturar los tres datos.
+                    onPressed: _puedeAceptar ? _aceptar : null,
                     child: const Text('ACEPTAR'),
                   ),
                 ],
@@ -270,6 +543,9 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
   /// Construye el diálogo para capturar el nombre de un proveedor nuevo.
   @override
   Widget build(BuildContext context) {
+    // NUEVO: el campo usa fondo claro y texto negro en ambos temas para
+    // combinarse con el fondo claro del diálogo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AlertDialog(
       title: const Text(
         'NUEVO PROVEEDOR',
@@ -280,6 +556,7 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
         autofocus: true,
         textCapitalization: TextCapitalization.characters,
         textInputAction: TextInputAction.done,
+        style: const TextStyle(color: Colors.black),
         onChanged: (_) {
           if (_error != null) setState(() => _error = null);
         },
@@ -289,14 +566,26 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
           hintText: 'Ej. BIMBO',
           errorText: _error,
           errorMaxLines: 2,
+          filled: true,
+          fillColor: isDark ? const Color(0xFFF5F5F5) : null,
+          labelStyle: const TextStyle(color: Colors.black54),
+          hintStyle: const TextStyle(color: Colors.black38),
         ),
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(foregroundColor: Colors.black),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('CANCELAR'),
         ),
-        ElevatedButton(onPressed: _agregar, child: const Text('AGREGAR')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          ),
+          onPressed: _agregar,
+          child: const Text('AGREGAR'),
+        ),
       ],
     );
   }
