@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/usuarios.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
 
@@ -17,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _contrasena = TextEditingController();
 
   String? _error;
+  bool _cargando = false;
 
   /// Libera los controladores de texto al cerrar la pantalla.
   @override
@@ -26,18 +28,35 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  /// Valida las credenciales y, si son correctas, abre el menú principal.
-  void _entrar() {
-    final autenticado = autenticar(_usuario.text, _contrasena.text);
-    if (autenticado == null) {
-      setState(() => _error = 'Usuario o contraseña incorrectos');
-      return;
-    }
+  /// Valida las credenciales contra la API y abre el menú principal.
+  Future<void> _entrar() async {
+    if (_cargando) return;
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
 
-    setState(() => _error = null);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => HomeScreen(usuario: autenticado)),
-    );
+    try {
+      final autenticado = await autenticar(_usuario.text, _contrasena.text);
+      if (autenticado == null) {
+        setState(() => _error = 'Usuario o contraseña incorrectos');
+        return;
+      }
+
+      Sesion.iniciar(autenticado);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => HomeScreen(usuario: autenticado)),
+      );
+    } on ApiException catch (error) {
+      setState(
+        () => _error = error.statusCode == 401
+            ? 'Usuario o contraseña incorrectos'
+            : error.message,
+      );
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
   }
 
   /// Construye el formulario de inicio de sesión.
@@ -134,8 +153,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: _entrar,
-                      child: const Text('ENTRAR'),
+                      onPressed: _cargando ? null : _entrar,
+                      child: _cargando
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('ENTRAR'),
                     ),
                   ),
                 ],

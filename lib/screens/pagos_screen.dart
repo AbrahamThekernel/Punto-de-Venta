@@ -2,15 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../data/caja_store.dart';
 import '../data/data.dart';
+import '../data/ventas_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
 class PagosScreen extends StatefulWidget {
   /// Total a cobrar; la pantalla de nueva venta lo envía con los productos
   /// seleccionados.
-  const PagosScreen({super.key, this.total = 485.50});
+  const PagosScreen({
+    super.key,
+    this.total = 485.50,
+    this.registrarEnCaja = true,
+  });
 
   final double total;
+
+  /// Cuando es false, el pago solo se devuelve a la pantalla de nueva venta;
+  /// la venta completa se guarda después en la API.
+  final bool registrarEnCaja;
 
   /// Crea el estado del menú de pagos.
   @override
@@ -85,14 +94,46 @@ class _PagosScreenState extends State<PagosScreen> {
     if (!mounted) return;
 
     final referencia = _referencia.text.trim();
-    // CAMBIO: se conserva el pago registrado para devolverlo con la venta.
-    final pago = CajaStore.instance.registrarPago(
-      medio: _medio!,
-      total: widget.total,
-      recibido: _medio == MedioPago.efectivo ? _montoRecibido : null,
-      referencia: referencia.isEmpty ? null : referencia,
-      esCredito: _medio == MedioPago.tarjeta && _esCredito,
-    );
+    final recibido = _medio == MedioPago.efectivo ? _montoRecibido : null;
+    final esCredito = _medio == MedioPago.tarjeta && _esCredito;
+
+    // CAMBIO: desde el menú principal el pago se guarda en la base de datos;
+    // desde una venta solo se devuelve para registrarla completa después.
+    PagoRegistrado? pago;
+    if (widget.registrarEnCaja) {
+      pago = await CajaStore.instance.registrarPago(
+        medio: _medio!,
+        total: widget.total,
+        recibido: recibido,
+        referencia: referencia.isEmpty ? null : referencia,
+        esCredito: esCredito,
+      );
+      if (!mounted) return;
+      if (pago == null) {
+        setState(() => _procesando = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              CajaStore.instance.error ?? 'No se pudo registrar el pago.',
+            ),
+          ),
+        );
+        return;
+      }
+      // El pago suelto también se refleja en el historial de ventas.
+      await VentasStore.instance.cargar(forzar: true);
+      if (!mounted) return;
+    } else {
+      pago = PagoRegistrado(
+        folio: 0,
+        fecha: DateTime.now(),
+        medio: _medio!,
+        total: widget.total,
+        recibido: recibido,
+        referencia: referencia.isEmpty ? null : referencia,
+        esCredito: esCredito,
+      );
+    }
 
     setState(() {
       _procesando = false;

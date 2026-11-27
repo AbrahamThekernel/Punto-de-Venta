@@ -19,6 +19,12 @@ class _VentasScreenState extends State<VentasScreen> {
   // NUEVO: folios de las ventas que tienen el rectángulo expandido.
   final Set<int> _expandidas = <int>{};
 
+  @override
+  void initState() {
+    super.initState();
+    VentasStore.instance.cargar();
+  }
+
   // NUEVO: muestra u oculta el detalle de una venta.
   void _alternarDetalle(int folio) {
     setState(() {

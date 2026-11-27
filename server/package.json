@@ -1,0 +1,14 @@
+{
+  "name": "punto-de-venta-api",
+  "version": "1.0.0",
+  "description": "API REST y base de datos SQLite del Sistema de Gestión de Inventario",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

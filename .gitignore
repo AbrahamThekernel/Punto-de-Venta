@@ -39,3 +39,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# API / base de datos local
+/server/node_modules/
+/server/punto_venta.db
+/server/punto_venta.db-shm
+/server/punto_venta.db-wal
+/server/*.db
+/server/*.db-shm
+/server/*.db-wal

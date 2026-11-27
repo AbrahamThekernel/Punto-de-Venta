@@ -25,6 +25,9 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
   // NUEVO: guarda la cantidad elegida de cada producto usando su nombre como llave.
   final Map<String, int> _cantidades = {};
 
+  // Evita que se registre dos veces la misma venta si se pulsa PAGAR seguido.
+  bool _procesando = false;
+
   /// Acceso rápido a la instancia compartida del inventario.
   InventarioStore get _store => InventarioStore.instance;
 
@@ -86,6 +89,7 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
       if (cantidad <= 0) continue;
       lineas.add(
         VentaLinea(
+          productoId: producto.id,
           producto: producto.nombre,
           cantidad: cantidad,
           precioUnitario: producto.precio,
@@ -127,36 +131,40 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
   }
 
   // NUEVO: abre el menú de pagos con el total de la venta. Si el pago se
-  // completa, descuenta el inventario y guarda la venta en el historial.
+  // completa, la API registra la venta y descuenta el inventario.
   Future<void> _pagar() async {
-    if (_cantidades.isEmpty) return;
+    if (_cantidades.isEmpty || _procesando) return;
     final total = _total;
     // CAMBIO: se toma una foto del carrito antes de abrir pagos para guardar
     // exactamente los productos y precios que se cobraron.
     final lineas = _lineasDeVenta;
 
     final pago = await Navigator.of(context).push<PagoRegistrado>(
-      MaterialPageRoute(builder: (_) => PagosScreen(total: total)),
+      MaterialPageRoute(
+        builder: (_) =>
+            PagosScreen(total: total, registrarEnCaja: false),
+      ),
     );
 
     if (pago == null || !mounted) return;
 
-    final actualizado = _store.registrarVenta(
-      Map<String, int>.from(_cantidades),
-    );
-    if (!actualizado) {
-      _mostrarMensaje(
-        'No se pudo actualizar el inventario. Verifica las existencias.',
-      );
-      return;
-    }
-
-    // NUEVO: registra la venta confirmada con sus productos y medio de pago.
-    VentasStore.instance.registrarVenta(
+    setState(() => _procesando = true);
+    // La API guarda Venta + Detalle_Venta, descuenta existencias y actualiza
+    // el corte de caja abierto en una sola transacción.
+    final venta = await VentasStore.instance.registrarVenta(
       medioPago: pago.medio,
       fecha: pago.fecha,
       lineas: lineas,
     );
+    if (!mounted) return;
+    setState(() => _procesando = false);
+
+    if (venta == null) {
+      _mostrarMensaje(
+        VentasStore.instance.error ?? 'No se pudo registrar la venta.',
+      );
+      return;
+    }
 
     setState(() => _cantidades.clear());
     _mostrarMensaje('Venta completada. El inventario se actualizó.');
@@ -331,7 +339,7 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
               ),
               // NUEVO: botón de pago en azul leve #48CAE4 con brillo.
               ElevatedButton(
-                onPressed: haySeleccion ? _pagar : null,
+                onPressed: haySeleccion && !_procesando ? _pagar : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF48CAE4),
                   // CAMBIO: en modo oscuro el texto del botón azul es negro.
@@ -347,7 +355,16 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text('PAGAR'),
+                child: _procesando
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('PAGAR'),
               ),
             ],
           ),

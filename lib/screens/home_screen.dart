@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 // NUEVO: se importa services para poder cerrar la aplicación desde el menú.
 import 'package:flutter/services.dart';
 
+import '../data/caja_store.dart';
+import '../data/inventario_store.dart';
+import '../data/proveedores_store.dart';
 import '../data/usuarios.dart';
 import '../data/ventas_store.dart';
 import '../main.dart';
@@ -13,10 +16,33 @@ import 'proveedores_screen.dart';
 import 'reportes_screen.dart';
 import 'ventas_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.usuario});
 
   final Usuario usuario;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Usuario get usuario => widget.usuario;
+
+  /// Precarga los datos de la base de datos al entrar al menú principal.
+  @override
+  void initState() {
+    super.initState();
+    _cargarDatos();
+  }
+
+  Future<void> _cargarDatos() async {
+    await Future.wait([
+      InventarioStore.instance.cargar(),
+      VentasStore.instance.cargar(),
+      CajaStore.instance.cargar(),
+      ProveedoresStore.instance.cargar(),
+    ]);
+  }
 
   // NUEVO: muestra una ventana modal de confirmación y, si el usuario acepta,
   // cierra la aplicación.
@@ -49,7 +75,8 @@ class HomeScreen extends StatelessWidget {
     );
 
     if (confirmar == true && context.mounted) {
-      // Cierra la aplicación (en Android cierra la actividad actual).
+      // Cierra la sesión y la aplicación (en Android cierra la actividad).
+      Sesion.cerrar();
       SystemNavigator.pop();
     }
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/data.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -14,6 +15,65 @@ class ReportesScreen extends StatefulWidget {
 
 class _ReportesScreenState extends State<ReportesScreen> {
   String? _periodo;
+  bool _generando = false;
+
+  /// Consulta la API y muestra el resumen del periodo seleccionado.
+  Future<void> _generar() async {
+    final periodo = _periodo;
+    if (periodo == null || _generando) return;
+
+    setState(() => _generando = true);
+    try {
+      final data = await ApiService.instance.getReporte(periodo: periodo);
+      if (!mounted) return;
+      setState(() => _generando = false);
+
+      final totalVentas =
+          (data['totalVentas'] as num?)?.toDouble() ?? 0;
+      final totalSurtidos =
+          (data['totalSurtidos'] as num?)?.toDouble() ?? 0;
+      final saldo = (data['saldo'] as num?)?.toDouble() ?? 0;
+      final numVentas = (data['numVentas'] as num?)?.toInt() ?? 0;
+      final top = data['topProductos'];
+      final lineasTop = top is List
+          ? top
+                .whereType<Map>()
+                .map(
+                  (item) =>
+                      '• ${item['nombre']} — ${item['piezas']} pz',
+                )
+                .join('\n')
+          : '';
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('REPORTE DE $periodo'),
+          content: SingleChildScrollView(
+            child: Text(
+              'Ventas registradas: $numVentas\n'
+              'Total vendido: ${formatearMoneda(totalVentas)}\n'
+              'Total de surtidos: ${formatearMoneda(totalSurtidos)}\n'
+              'Saldo: ${formatearMoneda(saldo)}'
+              '${lineasTop.isEmpty ? '' : '\n\nPRODUCTOS MÁS VENDIDOS\n$lineasTop'}',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('CERRAR'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _generando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+  }
 
   /// Construye el formulario para elegir el periodo del reporte.
   @override
@@ -93,16 +153,17 @@ class _ReportesScreenState extends State<ReportesScreen> {
                   ),
                   const SizedBox(height: 32),
                   ElevatedButton(
-                    onPressed: _periodo == null
-                        ? null
-                        : () => ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Generando reporte de $_periodo...',
-                                ),
-                              ),
+                    onPressed: _periodo == null || _generando ? null : _generar,
+                    child: _generando
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Colors.white,
                             ),
-                    child: const Text('ACEPTAR'),
+                          )
+                        : const Text('ACEPTAR'),
                   ),
                 ],
               ),

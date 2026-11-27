@@ -24,6 +24,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
   void initState() {
     super.initState();
     _store.addListener(_actualizarInventario);
+    _store.cargar();
   }
 
   /// Cancela la suscripción al inventario al cerrar la pantalla.
@@ -103,10 +104,12 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
     if (cantidad == null || !mounted) return;
 
-    if (!_store.darDeBajaParcial(producto.nombre, cantidad)) {
+    if (!await _store.darDeBajaParcial(producto.nombre, cantidad)) {
+      if (!mounted) return;
       _mostrarMensaje('No se pudo aplicar la baja parcial.');
       return;
     }
+    if (!mounted) return;
 
     final restantes = producto.cantidad - cantidad;
     _mostrarMensaje(
@@ -128,10 +131,12 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
     if (!confirmado || !mounted) return;
 
-    if (!_store.darDeBajaTotal(producto.nombre)) {
+    if (!await _store.darDeBajaTotal(producto.nombre)) {
+      if (!mounted) return;
       _mostrarMensaje('No se pudo aplicar la baja total.');
       return;
     }
+    if (!mounted) return;
 
     _mostrarMensaje(
       'Se dieron de baja todas las piezas de ${producto.nombre}.',
@@ -146,10 +151,12 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
     if (nuevoMinimo == null || !mounted) return;
 
-    if (!_store.actualizarStockMinimo(producto.nombre, nuevoMinimo)) {
+    if (!await _store.actualizarStockMinimo(producto.nombre, nuevoMinimo)) {
+      if (!mounted) return;
       _mostrarMensaje('No se pudo actualizar el stock mínimo.');
       return;
     }
+    if (!mounted) return;
 
     _mostrarMensaje(
       'Stock mínimo de ${producto.nombre} actualizado a $nuevoMinimo pz.',
@@ -168,7 +175,12 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
     if (!confirmado || !mounted) return;
 
-    _store.darDeBajaTemporal(producto.nombre);
+    if (!await _store.darDeBajaTemporal(producto.nombre)) {
+      if (!mounted) return;
+      _mostrarMensaje('No se pudo dar de baja temporalmente el producto.');
+      return;
+    }
+    if (!mounted) return;
     _mostrarMensaje('${producto.nombre} dado de baja temporalmente.');
   }
 
@@ -185,15 +197,25 @@ class _InventarioScreenState extends State<InventarioScreen> {
     );
     if (!confirmado || !mounted) return;
 
-    _store.darDeBajaPermanente(producto.nombre);
+    if (!await _store.darDeBajaPermanente(producto.nombre)) {
+      if (!mounted) return;
+      _mostrarMensaje('No se pudo eliminar el producto.');
+      return;
+    }
+    if (!mounted) return;
     _mostrarMensaje(
       '${producto.nombre} eliminado permanentemente del inventario.',
     );
   }
 
   /// Reactiva un producto que estaba dado de baja temporalmente.
-  void _reactivar(Producto producto) {
-    _store.reactivar(producto.nombre);
+  Future<void> _reactivar(Producto producto) async {
+    if (!await _store.reactivar(producto.nombre)) {
+      if (!mounted) return;
+      _mostrarMensaje('No se pudo reactivar el producto.');
+      return;
+    }
+    if (!mounted) return;
     _mostrarMensaje('${producto.nombre} reactivado en el inventario.');
   }
 
@@ -224,7 +246,14 @@ class _InventarioScreenState extends State<InventarioScreen> {
           children: [
             const ScreenHeader(title: 'MENÚ DE INVENTARIO'),
             Expanded(
-              child: ListView(
+              child: _store.cargando && _store.productos.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : _store.error != null && _store.productos.isEmpty
+                  ? _ErrorCarga(
+                      mensaje: _store.error!,
+                      onReintentar: () => _store.cargar(forzar: true),
+                    )
+                  : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                 children: [
                   SectionCard(
@@ -1047,3 +1076,37 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
 }
 
 enum _AccionBaja { temporal, permanente }
+
+/// Muestra el error de conexión con la API y permite reintentar la carga.
+class _ErrorCarga extends StatelessWidget {
+  const _ErrorCarga({required this.mensaje, required this.onReintentar});
+
+  final String mensaje;
+  final VoidCallback onReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 42, color: AppColors.error),
+            const SizedBox(height: 12),
+            Text(
+              mensaje,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: onReintentar,
+              child: const Text('REINTENTAR'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -23,14 +23,46 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
   void initState() {
     super.initState();
     _fondo.text = _caja.fondoInicial.toStringAsFixed(2);
+    _caja.addListener(_actualizarFondo);
+    _caja.cargar();
+  }
+
+  /// Refleja en el campo el fondo que llegó de la base de datos.
+  void _actualizarFondo() {
+    if (!mounted) return;
+    if (FocusScope.of(context).hasFocus) return;
+    final texto = _caja.fondoInicial.toStringAsFixed(2);
+    if (_fondo.text != texto) _fondo.text = texto;
   }
 
   /// Libera los controladores de texto de la pantalla.
   @override
   void dispose() {
+    _caja.removeListener(_actualizarFondo);
     _fondo.dispose();
     _contado.dispose();
     super.dispose();
+  }
+
+  /// Guarda el fondo inicial en la base de datos.
+  Future<void> _guardarFondo() async {
+    final valor = double.tryParse(_fondo.text.trim().replaceAll(',', '.'));
+    if (valor == null) return;
+    if (!await _caja.definirFondo(valor)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _caja.error ?? 'No se pudo actualizar el fondo de caja.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Fondo de caja actualizado.')),
+    );
   }
 
   /// Lee el efectivo contado del campo; null si el texto no es válido.
@@ -87,7 +119,19 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
     if (confirmar != true || !mounted) return;
 
-    _caja.cerrarCorte(contado);
+    final corte = await _caja.cerrarCorte(contado);
+    if (!mounted) return;
+    if (corte == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _caja.error ?? 'No se pudo cerrar el corte de caja.',
+          ),
+        ),
+      );
+      return;
+    }
+
     _contado.clear();
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Corte de caja cerrado.')));
@@ -258,14 +302,21 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
           TextField(
             controller: _fondo,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (valor) =>
-                _caja.definirFondo(double.tryParse(valor) ?? 0),
+            onSubmitted: (_) => _guardarFondo(),
             decoration: const InputDecoration(
               labelText: 'Fondo inicial de caja',
               prefixText: '\$ ',
             ),
           ),
-          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _guardarFondo,
+              icon: const Icon(Icons.save_outlined, size: 18),
+              label: const Text('GUARDAR FONDO'),
+            ),
+          ),
+          const SizedBox(height: 6),
           _FilaDato(
             etiqueta: 'Efectivo cobrado',
             valor: formatearMoneda(_caja.totalPorMedio(MedioPago.efectivo)),

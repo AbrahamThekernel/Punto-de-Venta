@@ -1,0 +1,406 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+/// Error producido por la API (conexión, validación o servidor).
+class ApiException implements Exception {
+  ApiException(this.message, [this.statusCode]);
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+/// Cliente HTTP único para comunicarse con la API del punto de venta.
+///
+/// La URL se puede cambiar al compilar:
+/// `flutter run --dart-define=API_URL=http://192.168.1.10:3000/api`
+///
+/// Por defecto usa `localhost` en escritorio/web y `10.0.2.2` en el emulador
+/// de Android (la dirección con la que el emulador ve la computadora host).
+class ApiService {
+  ApiService._();
+
+  static final ApiService instance = ApiService._();
+
+  static const String _envUrl = String.fromEnvironment('API_URL');
+
+  static String get baseUrl {
+    if (_envUrl.trim().isNotEmpty) {
+      final url = _envUrl.trim();
+      return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:3000/api';
+    }
+    return 'http://localhost:3000/api';
+  }
+
+  static const Duration _timeout = Duration(seconds: 12);
+
+  final http.Client _client = http.Client();
+
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('$baseUrl$path').replace(queryParameters: query);
+
+  Map<String, dynamic> _map(dynamic data) {
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw ApiException('La respuesta del servidor no tiene el formato esperado.');
+  }
+
+  List<Map<String, dynamic>> _list(dynamic data) {
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+    }
+    throw ApiException('La respuesta del servidor no tiene el formato esperado.');
+  }
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+  }) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
+    };
+    final encoded = body == null ? null : jsonEncode(body);
+
+    try {
+      late http.Response response;
+      final uri = _uri(path, query);
+      switch (method) {
+        case 'GET':
+          response = await _client.get(uri, headers: headers).timeout(_timeout);
+        case 'POST':
+          response = await _client
+              .post(uri, headers: headers, body: encoded)
+              .timeout(_timeout);
+        case 'PUT':
+          response = await _client
+              .put(uri, headers: headers, body: encoded)
+              .timeout(_timeout);
+        case 'PATCH':
+          response = await _client
+              .patch(uri, headers: headers, body: encoded)
+              .timeout(_timeout);
+        case 'DELETE':
+          response = await _client.delete(uri, headers: headers).timeout(_timeout);
+        default:
+          throw ApiException('Método HTTP no soportado: $method');
+      }
+
+      final dynamic decoded = response.bodyBytes.isEmpty
+          ? null
+          : jsonDecode(utf8.decode(response.bodyBytes));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return decoded;
+      }
+
+      final mensaje = decoded is Map && decoded['error'] != null
+          ? decoded['error'].toString()
+          : 'Error ${response.statusCode} del servidor.';
+      throw ApiException(mensaje, response.statusCode);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException(
+        'El servidor no respondió. Verifica que la API esté encendida en $baseUrl.',
+      );
+    } catch (_) {
+      throw ApiException(
+        'No se pudo conectar con el servidor ($baseUrl). '
+        'Enciende la API con "npm start" dentro de la carpeta server.',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Autenticación
+  // ---------------------------------------------------------------------------
+  Future<Map<String, dynamic>> login(String usuario, String contrasena) async {
+    final data = await _request(
+      'POST',
+      '/auth/login',
+      body: {'usuario': usuario, 'contrasena': contrasena},
+    );
+    return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Productos / inventario
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getProductos() async {
+    return _list(await _request('GET', '/productos'));
+  }
+
+  Future<Map<String, dynamic>> crearProducto({
+    required String nombre,
+    required String marca,
+    required int stockMinimo,
+    required int stockMaximo,
+    required int cantidadInicial,
+    required double precio,
+    required String descripcion,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/productos',
+      body: {
+        'nombre': nombre,
+        'marca': marca,
+        'stockMinimo': stockMinimo,
+        'stockMaximo': stockMaximo,
+        'cantidadInicial': cantidadInicial,
+        'precio': precio,
+        'descripcion': descripcion,
+      },
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> actualizarStockMinimo(
+    int productoId,
+    int stockMinimo,
+  ) async {
+    final data = await _request(
+      'PATCH',
+      '/productos/$productoId/stock-minimo',
+      body: {'stockMinimo': stockMinimo},
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> darDeBaja({
+    required int productoId,
+    required int cantidad,
+    required String tipo,
+    required int usuarioId,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/productos/$productoId/baja',
+      body: {'cantidad': cantidad, 'tipo': tipo, 'usuarioId': usuarioId},
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> darDeBajaTemporal(
+    int productoId,
+    int usuarioId,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/productos/$productoId/baja-temporal',
+      body: {'usuarioId': usuarioId},
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> reactivarProducto(int productoId) async {
+    final data = await _request('POST', '/productos/$productoId/reactivar');
+    return _map(data);
+  }
+
+  Future<void> eliminarProducto(int productoId) async {
+    await _request('DELETE', '/productos/$productoId');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Proveedores
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getProveedores() async {
+    return _list(await _request('GET', '/proveedores'));
+  }
+
+  Future<Map<String, dynamic>> crearProveedor(String nombre) async {
+    final data = await _request(
+      'POST',
+      '/proveedores',
+      body: {'nombre': nombre},
+    );
+    return _map(data);
+  }
+
+  Future<void> eliminarProveedor(int proveedorId) async {
+    await _request('DELETE', '/proveedores/$proveedorId');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Surtidos (compras a proveedores)
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getSurtidos() async {
+    return _list(await _request('GET', '/surtidos'));
+  }
+
+  Future<Map<String, dynamic>> crearSurtido({
+    required int proveedorId,
+    required int usuarioId,
+    required int metodoPagoId,
+    required double total,
+    required List<Map<String, dynamic>> lineas,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/surtidos',
+      body: {
+        'proveedorId': proveedorId,
+        'usuarioId': usuarioId,
+        'metodoPagoId': metodoPagoId,
+        'total': total,
+        'lineas': lineas,
+      },
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> actualizarSurtido({
+    required int surtidoId,
+    required int proveedorId,
+    required double total,
+    required List<Map<String, dynamic>> lineas,
+  }) async {
+    final data = await _request(
+      'PUT',
+      '/surtidos/$surtidoId',
+      body: {
+        'proveedorId': proveedorId,
+        'total': total,
+        'lineas': lineas,
+      },
+    );
+    return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ventas
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getVentas({String? fecha}) async {
+    return _list(
+      await _request(
+        'GET',
+        '/ventas',
+        query: fecha == null ? null : {'fecha': fecha},
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> crearVenta({
+    required int usuarioId,
+    required int metodoPagoId,
+    required List<Map<String, dynamic>> lineas,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/ventas',
+      body: {
+        'usuarioId': usuarioId,
+        'metodoPagoId': metodoPagoId,
+        'lineas': lineas,
+      },
+    );
+    return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Caja
+  // ---------------------------------------------------------------------------
+  Future<Map<String, dynamic>> getCaja(int usuarioId) async {
+    final data = await _request(
+      'GET',
+      '/caja/actual',
+      query: {'usuarioId': '$usuarioId'},
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> actualizarFondo(
+    int usuarioId,
+    double fondoInicial,
+  ) async {
+    final data = await _request(
+      'PATCH',
+      '/caja/fondo',
+      body: {'usuarioId': usuarioId, 'fondoInicial': fondoInicial},
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> registrarPagoCaja({
+    required int usuarioId,
+    required int metodoPagoId,
+    required double total,
+    double? recibido,
+    String? referencia,
+    bool esCredito = false,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/caja/pagos',
+      body: {
+        'usuarioId': usuarioId,
+        'metodoPagoId': metodoPagoId,
+        'total': total,
+        'recibido': recibido,
+        'referencia': referencia,
+        'esCredito': esCredito,
+      },
+    );
+    return _map(data);
+  }
+
+  Future<Map<String, dynamic>> cerrarCorte({
+    required int usuarioId,
+    required double efectivoContado,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/caja/cerrar',
+      body: {'usuarioId': usuarioId, 'efectivoContado': efectivoContado},
+    );
+    return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reportes
+  // ---------------------------------------------------------------------------
+  Future<Map<String, dynamic>> getReporte({
+    required String periodo,
+    int? anio,
+  }) async {
+    final data = await _request(
+      'GET',
+      '/reportes',
+      query: {
+        'periodo': periodo,
+        if (anio != null) 'anio': '$anio',
+      },
+    );
+    return _map(data);
+  }
+}
+
+/// Convierte el nombre del medio de pago al ID de la tabla Metodo_Pago.
+int metodoPagoIdDesdeNombre(String medio) {
+  switch (medio.trim().toUpperCase()) {
+    case 'EFECTIVO':
+      return 1;
+    case 'TARJETA':
+      return 2;
+    case 'CARTERA DIGITAL':
+      return 3;
+    case 'TRANSFERENCIA':
+      return 4;
+    default:
+      return 1;
+  }
+}

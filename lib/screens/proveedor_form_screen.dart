@@ -21,8 +21,9 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
   late final TextEditingController _monto;
   String? _proveedorSeleccionado;
 
-  // NUEVO: productos del inventario elegidos para la compra.
-  final Set<String> _productosSeleccionados = <String>{};
+  // NUEVO: cantidades por producto elegido para la compra.
+  final Map<String, int> _cantidades = <String, int>{};
+  bool _guardando = false;
 
   /// Acceso rápido a la instancia compartida de proveedores.
   ProveedoresStore get _store => ProveedoresStore.instance;
@@ -58,20 +59,29 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
       _proveedorSeleccionado = null;
     }
     // NUEVO: al editar, marca los productos que siguen existiendo en el
-    // inventario del proveedor seleccionado.
+    // inventario del proveedor seleccionado y recupera sus cantidades.
     if (entrega != null) {
       final disponibles = _productosDisponibles
           .map((producto) => producto.nombre)
           .toSet();
-      for (final linea in entrega.productos.split('\n')) {
-        final nombre = linea.trim();
-        if (disponibles.contains(nombre)) {
-          _productosSeleccionados.add(nombre);
+      if (entrega.lineas.isNotEmpty) {
+        for (final linea in entrega.lineas) {
+          if (disponibles.contains(linea.producto)) {
+            _cantidades[linea.producto] = linea.cantidad;
+          }
+        }
+      } else {
+        for (final linea in entrega.productos.split('\n')) {
+          final nombre = linea.trim();
+          if (disponibles.contains(nombre)) {
+            _cantidades[nombre] = 1;
+          }
         }
       }
     }
     _monto.addListener(_refrescarBoton);
     _store.addListener(_actualizarProveedores);
+    _store.cargar();
   }
 
   /// Cancela la suscripción y libera los controladores.
@@ -95,15 +105,13 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
       final seleccionado = _proveedorSeleccionado;
       if (seleccionado != null && !_store.proveedores.contains(seleccionado)) {
         _proveedorSeleccionado = null;
-        _productosSeleccionados.clear();
+        _cantidades.clear();
         return;
       }
       final disponibles = _productosDisponibles
           .map((producto) => producto.nombre)
           .toSet();
-      _productosSeleccionados.removeWhere(
-        (nombre) => !disponibles.contains(nombre),
-      );
+      _cantidades.removeWhere((nombre, _) => !disponibles.contains(nombre));
     });
   }
 
@@ -112,35 +120,79 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
   bool get _puedeAceptar {
     final monto = double.tryParse(_monto.text.trim().replaceAll(',', '.'));
     return _proveedorSeleccionado != null &&
-        _productosSeleccionados.isNotEmpty &&
+        _cantidades.isNotEmpty &&
         monto != null &&
         monto > 0;
   }
 
   /// Productos elegidos en el orden en que aparecen en el inventario.
   String get _productosParaGuardar => _productosDisponibles
-      .where((producto) => _productosSeleccionados.contains(producto.nombre))
+      .where((producto) => _cantidades.containsKey(producto.nombre))
       .map((producto) => producto.nombre)
       .join('\n');
 
+  /// Convierte la selección en líneas de surtido. El monto total se reparte
+  /// proporcionalmente entre las piezas compradas.
+  List<SurtidoLinea> _lineasParaGuardar(double monto) {
+    final seleccionados = _productosDisponibles
+        .where((producto) => _cantidades.containsKey(producto.nombre))
+        .toList(growable: false);
+    final totalPiezas = seleccionados.fold<int>(
+      0,
+      (suma, producto) => suma + (_cantidades[producto.nombre] ?? 1),
+    );
+    final costo = totalPiezas > 0 ? monto / totalPiezas : 0.0;
+    return seleccionados
+        .map(
+          (producto) => SurtidoLinea(
+            productoId: producto.id,
+            producto: producto.nombre,
+            cantidad: _cantidades[producto.nombre] ?? 1,
+            costoUnitario: costo,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   /// Guarda la compra nueva o actualiza la compra que se está editando.
-  void _aceptar() {
-    if (!_puedeAceptar) return;
+  Future<void> _aceptar() async {
+    if (!_puedeAceptar || _guardando) return;
     final monto = double.parse(_monto.text.trim().replaceAll(',', '.'));
     final entrega = widget.entrega;
+    final lineas = _lineasParaGuardar(monto);
+
+    setState(() => _guardando = true);
+    bool ok;
     if (entrega == null) {
-      _store.registrarEntrega(
-        nombre: _proveedorSeleccionado!,
-        productos: _productosParaGuardar,
-        total: monto,
-      );
+      ok =
+          await _store.registrarEntrega(
+            nombre: _proveedorSeleccionado!,
+            productos: _productosParaGuardar,
+            total: monto,
+            lineas: lineas,
+          ) !=
+          null;
     } else {
-      _store.actualizarEntrega(
+      ok = await _store.actualizarEntrega(
         id: entrega.id,
         nombre: _proveedorSeleccionado!,
         productos: _productosParaGuardar,
         total: monto,
+        lineas: lineas,
       );
+    }
+    if (!mounted) return;
+    setState(() => _guardando = false);
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _store.error ?? 'No se pudo guardar la compra del proveedor.',
+          ),
+        ),
+      );
+      return;
     }
     Navigator.of(context).pop();
   }
@@ -152,9 +204,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
       final disponibles = _productosDisponibles
           .map((producto) => producto.nombre)
           .toSet();
-      _productosSeleccionados.removeWhere(
-        (nombre) => !disponibles.contains(nombre),
-      );
+      _cantidades.removeWhere((nombre, _) => !disponibles.contains(nombre));
     });
   }
 
@@ -162,10 +212,19 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
   void _alternarProducto(String nombre, bool seleccionado) {
     setState(() {
       if (seleccionado) {
-        _productosSeleccionados.add(nombre);
+        _cantidades[nombre] = _cantidades[nombre] ?? 1;
       } else {
-        _productosSeleccionados.remove(nombre);
+        _cantidades.remove(nombre);
       }
+    });
+  }
+
+  /// Aumenta o disminuye la cantidad comprada de un producto.
+  void _cambiarCantidad(String nombre, int delta) {
+    setState(() {
+      final actual = _cantidades[nombre] ?? 1;
+      final nueva = actual + delta;
+      _cantidades[nombre] = nueva < 1 ? 1 : nueva;
     });
   }
 
@@ -177,8 +236,15 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     );
     if (nombre == null || !mounted) return;
 
-    if (_store.agregar(nombre)) {
+    if (await _store.agregar(nombre)) {
+      if (!mounted) return;
       _seleccionarProveedor(nombre);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_store.error ?? 'No se pudo agregar el proveedor.'),
+        ),
+      );
     }
   }
 
@@ -214,7 +280,13 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
     );
     if (confirmar != true) return;
 
-    _store.eliminar(proveedor);
+    if (!await _store.eliminar(proveedor) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_store.error ?? 'No se pudo eliminar el proveedor.'),
+        ),
+      );
+    }
   }
 
   /// Construye la selección de productos del inventario según el proveedor.
@@ -262,7 +334,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
           Material(
             type: MaterialType.transparency,
             child: CheckboxListTile(
-              value: _productosSeleccionados.contains(producto.nombre),
+              value: _cantidades.containsKey(producto.nombre),
               onChanged: (valor) =>
                   _alternarProducto(producto.nombre, valor ?? false),
               dense: true,
@@ -286,6 +358,43 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                   fontSize: 12,
                 ),
               ),
+              // NUEVO: cantidad de piezas que se compran de este producto.
+              secondary: _cantidades.containsKey(producto.nombre)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Quitar una pieza',
+                          onPressed: () =>
+                              _cambiarCantidad(producto.nombre, -1),
+                          icon: const Icon(
+                            Icons.remove_circle_outline,
+                            size: 20,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                        Text(
+                          '${_cantidades[producto.nombre] ?? 1}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Agregar una pieza',
+                          onPressed: () =>
+                              _cambiarCantidad(producto.nombre, 1),
+                          icon: const Icon(
+                            Icons.add_circle_outline,
+                            size: 20,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
             ),
           ),
       ],
@@ -444,8 +553,8 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                       ),
                       if (_proveedorSeleccionado != null)
                         Text(
-                          '${_productosSeleccionados.length} '
-                          'seleccionado${_productosSeleccionados.length == 1 ? '' : 's'}',
+                          '${_cantidades.length} '
+                          'seleccionado${_cantidades.length == 1 ? '' : 's'}',
                           style: TextStyle(
                             color: colorEtiqueta,
                             fontSize: 12,
@@ -493,8 +602,17 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                   const SizedBox(height: 28),
                   ElevatedButton(
                     // NUEVO: se deshabilita hasta capturar los tres datos.
-                    onPressed: _puedeAceptar ? _aceptar : null,
-                    child: const Text('ACEPTAR'),
+                    onPressed: _puedeAceptar && !_guardando ? _aceptar : null,
+                    child: _guardando
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('ACEPTAR'),
                   ),
                 ],
               ),

@@ -1,24 +1,38 @@
 import 'package:flutter/foundation.dart';
 
+import '../services/api_service.dart';
 import 'caja_store.dart';
+import 'inventario_store.dart';
+import 'usuarios.dart';
 
-// NUEVO: representa un producto vendido dentro de una venta confirmada.
+/// Representa un producto vendido dentro de una venta confirmada.
 class VentaLinea {
   const VentaLinea({
+    this.productoId = 0,
     required this.producto,
     required this.cantidad,
     required this.precioUnitario,
   });
 
+  final int productoId;
   final String producto;
   final int cantidad;
   final double precioUnitario;
 
   /// Importe total de esta línea: cantidad por precio unitario.
   double get subtotal => cantidad * precioUnitario;
+
+  factory VentaLinea.fromJson(Map<String, dynamic> json) {
+    return VentaLinea(
+      productoId: (json['productoId'] as num?)?.toInt() ?? 0,
+      producto: json['producto']?.toString() ?? '',
+      cantidad: (json['cantidad'] as num?)?.toInt() ?? 0,
+      precioUnitario: (json['precioUnitario'] as num?)?.toDouble() ?? 0,
+    );
+  }
 }
 
-// NUEVO: una venta que ya fue cobrada y que guarda el detalle de sus productos.
+/// Una venta que ya fue cobrada y que guarda el detalle de sus productos.
 class VentaConfirmada {
   const VentaConfirmada({
     required this.folio,
@@ -37,18 +51,41 @@ class VentaConfirmada {
 
   /// Cantidad total de piezas vendidas en esta venta.
   int get piezas => lineas.fold(0, (suma, linea) => suma + linea.cantidad);
+
+  factory VentaConfirmada.fromJson(Map<String, dynamic> json) {
+    final lineasJson = json['lineas'];
+    return VentaConfirmada(
+      folio: (json['folio'] as num?)?.toInt() ?? (json['id'] as num?)?.toInt() ?? 0,
+      fecha: (DateTime.tryParse(json['fecha']?.toString() ?? '') ??
+              DateTime.now())
+          .toLocal(),
+      medioPago: medioPagoDesdeNombre(json['medioPago']?.toString()),
+      lineas: lineasJson is List
+          ? lineasJson
+                .whereType<Map>()
+                .map(
+                  (linea) => VentaLinea.fromJson(
+                    Map<String, dynamic>.from(linea),
+                  ),
+                )
+                .toList(growable: false)
+          : const <VentaLinea>[],
+    );
+  }
 }
 
-// NUEVO: historial en memoria de las ventas confirmadas.
-// Es un singleton compartido entre la pantalla de venta y el menú de ventas,
-// por lo que el contador y la lista se actualizan al confirmar cada cobro.
+/// Historial de ventas respaldado por la API.
 class VentasStore extends ChangeNotifier {
   VentasStore._();
 
   static final VentasStore instance = VentasStore._();
 
   final List<VentaConfirmada> _ventas = [];
-  int _folio = 0;
+  bool _cargando = false;
+  String? _error;
+
+  bool get cargando => _cargando;
+  String? get error => _error;
 
   /// Devuelve las ventas confirmadas, de la más reciente a la más antigua.
   List<VentaConfirmada> get ventas => List.unmodifiable(_ventas.reversed);
@@ -60,20 +97,64 @@ class VentasStore extends ChangeNotifier {
   double get totalVendido =>
       _ventas.fold(0.0, (suma, venta) => suma + venta.total);
 
-  /// Registra una venta ya pagada con sus productos y notifica a la interfaz.
-  VentaConfirmada registrarVenta({
+  /// Carga las ventas del día desde la API.
+  Future<void> cargar({bool forzar = false}) async {
+    if (_cargando) return;
+    if (!forzar && _ventas.isNotEmpty) return;
+
+    _cargando = true;
+    notifyListeners();
+    try {
+      final data = await ApiService.instance.getVentas();
+      _ventas
+        ..clear()
+        ..addAll(data.map(VentaConfirmada.fromJson))
+        ..sort((a, b) => a.fecha.compareTo(b.fecha));
+      _error = null;
+    } on ApiException catch (error) {
+      _error = error.message;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Registra una venta en la base de datos, descuenta inventario y actualiza
+  /// la caja. Devuelve null si el servidor rechazó la operación.
+  Future<VentaConfirmada?> registrarVenta({
     required MedioPago medioPago,
     required DateTime fecha,
     required List<VentaLinea> lineas,
-  }) {
-    final venta = VentaConfirmada(
-      folio: ++_folio,
-      fecha: fecha,
-      medioPago: medioPago,
-      lineas: List.unmodifiable(lineas),
-    );
-    _ventas.add(venta);
-    notifyListeners();
-    return venta;
+  }) async {
+    try {
+      final data = await ApiService.instance.crearVenta(
+        usuarioId: Sesion.usuarioId,
+        metodoPagoId: metodoPagoIdDesdeNombre(medioPago.label),
+        lineas: lineas
+            .map(
+              (linea) => {
+                'productoId': linea.productoId,
+                'cantidad': linea.cantidad,
+                'precioUnitario': linea.precioUnitario,
+              },
+            )
+            .toList(growable: false),
+      );
+      final venta = VentaConfirmada.fromJson(data);
+      _ventas.add(venta);
+      _error = null;
+      notifyListeners();
+
+      // El servidor ya descontó el stock; refrescamos las copias locales.
+      await InventarioStore.instance.cargar(forzar: true);
+      await CajaStore.instance.cargar(forzar: true);
+      return venta;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return null;
+    }
   }
 }

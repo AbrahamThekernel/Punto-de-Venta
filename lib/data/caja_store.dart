@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
+import 'usuarios.dart';
+
 enum MedioPago { efectivo, tarjeta, cartera, transferencia }
 
 extension MedioPagoInfo on MedioPago {
@@ -20,9 +23,24 @@ extension MedioPagoInfo on MedioPago {
       };
 }
 
+/// Convierte el nombre guardado en la tabla Metodo_Pago al enum de la app.
+MedioPago medioPagoDesdeNombre(String? valor) {
+  switch ((valor ?? '').trim().toUpperCase()) {
+    case 'TARJETA':
+      return MedioPago.tarjeta;
+    case 'CARTERA DIGITAL':
+      return MedioPago.cartera;
+    case 'TRANSFERENCIA':
+      return MedioPago.transferencia;
+    default:
+      return MedioPago.efectivo;
+  }
+}
+
 /// Un cobro ya confirmado.
 class PagoRegistrado {
   const PagoRegistrado({
+    this.id = 0,
     required this.folio,
     required this.fecha,
     required this.medio,
@@ -32,6 +50,7 @@ class PagoRegistrado {
     this.esCredito = false,
   });
 
+  final int id;
   final int folio;
   final DateTime fecha;
   final MedioPago medio;
@@ -49,6 +68,26 @@ class PagoRegistrado {
     final r = recibido;
     if (r == null) return 0;
     return r > total ? r - total : 0;
+  }
+
+  factory PagoRegistrado.fromJson(Map<String, dynamic> json) {
+    return PagoRegistrado(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      folio:
+          (json['folio'] as num?)?.toInt() ??
+          (json['id'] as num?)?.toInt() ??
+          0,
+      fecha: (DateTime.tryParse(json['fecha']?.toString() ?? '') ??
+              DateTime.now())
+          .toLocal(),
+      medio: medioPagoDesdeNombre(
+        json['medio']?.toString() ?? json['medioPago']?.toString(),
+      ),
+      total: (json['total'] as num?)?.toDouble() ?? 0,
+      recibido: (json['recibido'] as num?)?.toDouble(),
+      referencia: json['referencia']?.toString(),
+      esCredito: json['esCredito'] as bool? ?? false,
+    );
   }
 }
 
@@ -78,23 +117,51 @@ class CorteCerrado {
 
   /// Positivo = sobrante, negativo = faltante.
   double get diferencia => efectivoContado - efectivoEsperado;
+
+  factory CorteCerrado.fromJson(Map<String, dynamic> json) {
+    final totalesJson = json['totalesPorMedio'];
+    final totales = <MedioPago, double>{
+      for (final medio in MedioPago.values) medio: 0,
+    };
+    if (totalesJson is Map) {
+      totalesJson.forEach((key, value) {
+        final medio = medioPagoDesdeNombre(key.toString());
+        totales[medio] = (value as num?)?.toDouble() ?? 0;
+      });
+    }
+    final apertura =
+        (DateTime.tryParse(json['apertura']?.toString() ?? '') ??
+                DateTime.now())
+            .toLocal();
+    return CorteCerrado(
+      apertura: apertura,
+      cierre:
+          (DateTime.tryParse(json['cierre']?.toString() ?? '') ?? apertura)
+              .toLocal(),
+      fondoInicial: (json['fondoInicial'] as num?)?.toDouble() ?? 0,
+      totalesPorMedio: totales,
+      numPagos: (json['numPagos'] as num?)?.toInt() ?? 0,
+      efectivoEsperado: (json['efectivoEsperado'] as num?)?.toDouble() ?? 0,
+      efectivoContado: (json['efectivoContado'] as num?)?.toDouble() ?? 0,
+    );
+  }
 }
 
-/// Estado de la caja en memoria, compartido entre Pagos y Corte de caja.
-///
-/// Es un singleton simple: se pierde al cerrar la app. Cuando agregues
-/// base de datos (SQLite/Drift/Isar), solo hay que persistir `_pagos`
-/// y `_cortes` aquí; las pantallas no cambian.
+/// Estado de la caja respaldado por la API.
 class CajaStore extends ChangeNotifier {
   CajaStore._();
 
   static final CajaStore instance = CajaStore._();
 
-  double _fondoInicial = 500;
+  double _fondoInicial = 0;
   DateTime _apertura = DateTime.now();
-  int _folio = 0;
   final List<PagoRegistrado> _pagos = [];
-  final List<CorteCerrado> _cortes = [];
+  CorteCerrado? _ultimoCorte;
+  bool _cargando = false;
+  String? _error;
+
+  bool get cargando => _cargando;
+  String? get error => _error;
 
   /// Devuelve el fondo inicial con el que abrió la caja.
   double get fondoInicial => _fondoInicial;
@@ -106,7 +173,7 @@ class CajaStore extends ChangeNotifier {
   List<PagoRegistrado> get pagos => List.unmodifiable(_pagos);
 
   /// Devuelve el último corte cerrado, o null si aún no hay cortes.
-  CorteCerrado? get ultimoCorte => _cortes.isEmpty ? null : _cortes.last;
+  CorteCerrado? get ultimoCorte => _ultimoCorte;
 
   /// Devuelve la cantidad de pagos registrados en el turno.
   int get numPagos => _pagos.length;
@@ -127,52 +194,112 @@ class CajaStore extends ChangeNotifier {
   double get efectivoEsperado =>
       _fondoInicial + totalPorMedio(MedioPago.efectivo);
 
-  /// Establece el fondo inicial de la caja (nunca menor a cero).
-  void definirFondo(double valor) {
-    _fondoInicial = valor < 0 ? 0 : valor;
-    notifyListeners();
+  void _aplicarCaja(Map<String, dynamic> data) {
+    _fondoInicial = (data['fondoInicial'] as num?)?.toDouble() ?? 0;
+    _apertura =
+        (DateTime.tryParse(data['apertura']?.toString() ?? '') ??
+                DateTime.now())
+            .toLocal();
+
+    final pagosJson = data['pagos'];
+    _pagos.clear();
+    if (pagosJson is List) {
+      _pagos.addAll(
+        pagosJson.whereType<Map>().map(
+          (pago) => PagoRegistrado.fromJson(Map<String, dynamic>.from(pago)),
+        ),
+      );
+    }
+
+    final ultimoJson = data['ultimoCorte'];
+    _ultimoCorte = ultimoJson is Map
+        ? CorteCerrado.fromJson(Map<String, dynamic>.from(ultimoJson))
+        : null;
   }
 
-  /// Registra un pago, le asigna folio y fecha, y notifica a la interfaz.
-  PagoRegistrado registrarPago({
+  /// Carga el estado actual de la caja desde la API.
+  Future<void> cargar({bool forzar = false}) async {
+    if (_cargando) return;
+    if (!forzar && _pagos.isNotEmpty) return;
+
+    _cargando = true;
+    notifyListeners();
+    try {
+      final data = await ApiService.instance.getCaja(Sesion.usuarioId);
+      _aplicarCaja(data);
+      _error = null;
+    } on ApiException catch (error) {
+      _error = error.message;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Establece el fondo inicial de la caja (nunca menor a cero).
+  Future<bool> definirFondo(double valor) async {
+    final nuevo = valor < 0 ? 0.0 : valor;
+    try {
+      final data = await ApiService.instance.actualizarFondo(
+        Sesion.usuarioId,
+        nuevo,
+      );
+      _aplicarCaja(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Registra un pago suelto desde el menú de pagos.
+  Future<PagoRegistrado?> registrarPago({
     required MedioPago medio,
     required double total,
     double? recibido,
     String? referencia,
     bool esCredito = false,
-  }) {
-    final pago = PagoRegistrado(
-      folio: ++_folio,
-      fecha: DateTime.now(),
-      medio: medio,
-      total: total,
-      recibido: recibido,
-      referencia: referencia,
-      esCredito: esCredito,
-    );
-    _pagos.add(pago);
-    notifyListeners();
-    return pago;
+  }) async {
+    try {
+      final data = await ApiService.instance.registrarPagoCaja(
+        usuarioId: Sesion.usuarioId,
+        metodoPagoId: metodoPagoIdDesdeNombre(medio.label),
+        total: total,
+        recibido: recibido,
+        referencia: referencia,
+        esCredito: esCredito,
+      );
+      await cargar(forzar: true);
+      _error = null;
+      return PagoRegistrado.fromJson(data);
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return null;
+    }
   }
 
-  /// Cierra el turno: guarda el corte, reinicia pagos y abre un nuevo periodo.
-  CorteCerrado cerrarCorte(double efectivoContado) {
-    final ahora = DateTime.now();
-    final corte = CorteCerrado(
-      apertura: _apertura,
-      cierre: ahora,
-      fondoInicial: _fondoInicial,
-      totalesPorMedio: {
-        for (final medio in MedioPago.values) medio: totalPorMedio(medio),
-      },
-      numPagos: _pagos.length,
-      efectivoEsperado: efectivoEsperado,
-      efectivoContado: efectivoContado,
-    );
-    _cortes.add(corte);
-    _pagos.clear();
-    _apertura = ahora;
-    notifyListeners();
-    return corte;
+  /// Cierra el turno en la base de datos y abre uno nuevo.
+  Future<CorteCerrado?> cerrarCorte(double efectivoContado) async {
+    try {
+      final data = await ApiService.instance.cerrarCorte(
+        usuarioId: Sesion.usuarioId,
+        efectivoContado: efectivoContado,
+      );
+      final corte = CorteCerrado.fromJson(data);
+      _ultimoCorte = corte;
+      await cargar(forzar: true);
+      _error = null;
+      return corte;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return null;
+    }
   }
 }

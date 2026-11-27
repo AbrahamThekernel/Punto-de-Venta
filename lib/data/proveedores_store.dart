@@ -1,30 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
 import 'data.dart';
 import 'inventario_store.dart';
+import 'usuarios.dart';
 
-/// Proveedores registrados en memoria, compartidos entre las pantallas.
-///
-/// Es un singleton simple: los cambios se pierden al cerrar la app. Los
-/// proveedores se alimentan de las marcas de los productos del inventario y de
-/// los nombres que se agreguen manualmente desde el formulario.
+/// Proveedores y compras (surtidos) respaldados por la API.
 class ProveedoresStore extends ChangeNotifier {
   ProveedoresStore._() {
-    // NUEVO: cualquier cambio en inventario actualiza la lista de proveedores.
+    // Cualquier cambio en inventario actualiza la lista de proveedores.
     InventarioStore.instance.addListener(notifyListeners);
   }
 
   static final ProveedoresStore instance = ProveedoresStore._();
 
-  // NUEVO: proveedores agregados manualmente que aún no están en inventario.
-  final List<String> _proveedoresPersonalizados = [];
+  /// Nombres de proveedores registrados en la base de datos.
+  final List<String> _proveedores = [];
 
-  // NUEVO: compras registradas desde el formulario de proveedores.
+  /// Relación nombre normalizado -> ID_Proveedor.
+  final Map<String, int> _idsPorNombre = {};
+
   final List<ProveedorEntrega> _entregas = [];
-  int _siguienteId = 1;
 
-  /// Devuelve los proveedores: marcas del inventario + nombres agregados
-  /// manualmente, sin duplicados y ordenados alfabéticamente.
+  bool _cargando = false;
+  String? _error;
+
+  bool get cargando => _cargando;
+  String? get error => _error;
+
+  /// Devuelve los proveedores: los registrados en la base de datos y las
+  /// marcas del inventario, sin duplicados y ordenados alfabéticamente.
   List<String> get proveedores {
     final nombres = <String>{};
     for (final producto in InventarioStore.instance.productos) {
@@ -33,7 +38,7 @@ class ProveedoresStore extends ChangeNotifier {
         nombres.add(marca);
       }
     }
-    nombres.addAll(_proveedoresPersonalizados);
+    nombres.addAll(_proveedores);
     final lista = nombres.toList()..sort();
     return List.unmodifiable(lista);
   }
@@ -55,12 +60,48 @@ class ProveedoresStore extends ChangeNotifier {
     );
   }
 
-  /// Devuelve todos los productos del inventario. Se usa cuando un proveedor
-  /// agregado manualmente todavía no tiene una marca registrada.
+  /// Devuelve todos los productos del inventario.
   List<Producto> get todosLosProductos => InventarioStore.instance.productos;
 
   /// Devuelve una copia de solo lectura de las compras registradas.
   List<ProveedorEntrega> get entregas => List.unmodifiable(_entregas);
+
+  /// Carga proveedores y surtidos desde la API.
+  Future<void> cargar({bool forzar = false}) async {
+    if (_cargando) return;
+    if (!forzar && (_proveedores.isNotEmpty || _entregas.isNotEmpty)) return;
+
+    _cargando = true;
+    notifyListeners();
+    try {
+      final resultados = await Future.wait([
+        ApiService.instance.getProveedores(),
+        ApiService.instance.getSurtidos(),
+      ]);
+
+      _proveedores.clear();
+      _idsPorNombre.clear();
+      for (final proveedor in resultados[0]) {
+        final nombre = normalizar(proveedor['nombre']?.toString() ?? '');
+        if (nombre.isEmpty) continue;
+        _proveedores.add(nombre);
+        _idsPorNombre[nombre] =
+            (proveedor['id'] as num?)?.toInt() ?? 0;
+      }
+
+      _entregas
+        ..clear()
+        ..addAll(resultados[1].map(ProveedorEntrega.fromJson));
+      _error = null;
+    } on ApiException catch (error) {
+      _error = error.message;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
 
   /// Da formato a la fecha de una compra: `dd/mm/yyyy - hh:mm HRS`.
   static String formatearFecha(DateTime fecha) {
@@ -72,40 +113,148 @@ class ProveedoresStore extends ChangeNotifier {
     return '$dia/$mes/$anio - $hora:$minuto HRS';
   }
 
+  /// Convierte una lista de nombres de producto en líneas de surtido.
+  /// Se usa como respaldo si el formulario no envía cantidades.
+  List<SurtidoLinea> _lineasDesdeNombres(String productos, double total) {
+    final nombres = productos
+        .split('\n')
+        .map((linea) => normalizar(linea))
+        .where((linea) => linea.isNotEmpty)
+        .toList(growable: false);
+    if (nombres.isEmpty) return const <SurtidoLinea>[];
+    final costo = total / nombres.length;
+    return nombres.map((nombre) {
+      final producto = InventarioStore.instance.productos.firstWhere(
+        (item) => normalizar(item.nombre) == nombre,
+        orElse: () => Producto(nombre: nombre, cantidad: 0),
+      );
+      return SurtidoLinea(
+        productoId: producto.id,
+        producto: producto.nombre,
+        cantidad: 1,
+        costoUnitario: costo,
+      );
+    }).toList(growable: false);
+  }
+
+  Future<int?> _obtenerProveedorId(String nombre) async {
+    final limpio = normalizar(nombre);
+    final existente = _idsPorNombre[limpio];
+    if (existente != null && existente > 0) return existente;
+
+    try {
+      final data = await ApiService.instance.crearProveedor(limpio);
+      final id = (data['id'] as num?)?.toInt() ?? 0;
+      if (id > 0) {
+        _idsPorNombre[limpio] = id;
+        if (!_proveedores.contains(limpio)) _proveedores.add(limpio);
+      }
+      return id > 0 ? id : null;
+    } on ApiException catch (error) {
+      _error = error.message;
+      return null;
+    }
+  }
+
   /// Registra una compra nueva y la coloca al inicio del historial.
-  ProveedorEntrega registrarEntrega({
+  Future<ProveedorEntrega?> registrarEntrega({
     required String nombre,
     required String productos,
     required double total,
+    List<SurtidoLinea>? lineas,
     DateTime? fecha,
-  }) {
-    final entrega = ProveedorEntrega(
-      id: _siguienteId++,
-      nombre: normalizar(nombre),
-      fecha: formatearFecha(fecha ?? DateTime.now()),
-      productos: productos.trim(),
-      total: total,
-    );
-    _entregas.insert(0, entrega);
-    notifyListeners();
-    return entrega;
+  }) async {
+    final proveedorId = await _obtenerProveedorId(nombre);
+    if (proveedorId == null) return null;
+
+    final lista = lineas ?? _lineasDesdeNombres(productos, total);
+    if (lista.isEmpty) {
+      _error = 'Selecciona al menos un producto para la compra.';
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final data = await ApiService.instance.crearSurtido(
+        proveedorId: proveedorId,
+        usuarioId: Sesion.usuarioId,
+        metodoPagoId: 1,
+        total: total,
+        lineas: lista
+            .map(
+              (linea) => {
+                'productoId': linea.productoId,
+                'cantidad': linea.cantidad,
+                'costoUnitario': linea.costoUnitario,
+              },
+            )
+            .toList(growable: false),
+      );
+      final entrega = ProveedorEntrega.fromJson(data);
+      _entregas.insert(0, entrega);
+      _error = null;
+      notifyListeners();
+
+      // La API sumó las piezas al inventario; refrescamos la copia local.
+      await InventarioStore.instance.cargar(forzar: true);
+      return entrega;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return null;
+    }
   }
 
   /// Actualiza una compra existente sin cambiar su fecha original.
-  void actualizarEntrega({
+  Future<bool> actualizarEntrega({
     required int id,
     required String nombre,
     required String productos,
     required double total,
-  }) {
-    final indice = _entregas.indexWhere((entrega) => entrega.id == id);
-    if (indice == -1) return;
-    _entregas[indice] = _entregas[indice].copyWith(
-      nombre: normalizar(nombre),
-      productos: productos.trim(),
-      total: total,
-    );
-    notifyListeners();
+    List<SurtidoLinea>? lineas,
+  }) async {
+    final proveedorId = await _obtenerProveedorId(nombre);
+    if (proveedorId == null) return false;
+
+    final lista = lineas ?? _lineasDesdeNombres(productos, total);
+    if (lista.isEmpty) {
+      _error = 'Selecciona al menos un producto para la compra.';
+      notifyListeners();
+      return false;
+    }
+
+    try {
+      final data = await ApiService.instance.actualizarSurtido(
+        surtidoId: id,
+        proveedorId: proveedorId,
+        total: total,
+        lineas: lista
+            .map(
+              (linea) => {
+                'productoId': linea.productoId,
+                'cantidad': linea.cantidad,
+                'costoUnitario': linea.costoUnitario,
+              },
+            )
+            .toList(growable: false),
+      );
+      final entrega = ProveedorEntrega.fromJson(data);
+      final indice = _entregas.indexWhere((item) => item.id == id);
+      if (indice != -1) {
+        _entregas[indice] = entrega;
+      } else {
+        _entregas.insert(0, entrega);
+      }
+      _error = null;
+      notifyListeners();
+
+      await InventarioStore.instance.cargar(forzar: true);
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Nombre listo para guardar/comparar: sin espacios sobrantes y en
@@ -121,23 +270,43 @@ class ProveedoresStore extends ChangeNotifier {
 
   /// Registra un proveedor. Devuelve `false` si el nombre está vacío o ya
   /// existe.
-  bool agregar(String nombre) {
+  Future<bool> agregar(String nombre) async {
     final nuevo = normalizar(nombre);
     if (nuevo.isEmpty || existe(nuevo)) return false;
-    _proveedoresPersonalizados.add(nuevo);
-    notifyListeners();
-    return true;
+
+    try {
+      final data = await ApiService.instance.crearProveedor(nuevo);
+      final id = (data['id'] as num?)?.toInt() ?? 0;
+      if (id > 0) _idsPorNombre[nuevo] = id;
+      if (!_proveedores.contains(nuevo)) _proveedores.add(nuevo);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Elimina un proveedor agregado manualmente. Las marcas que vienen del
   /// inventario se administran desde la pantalla de Inventario.
-  void eliminar(String nombre) {
+  Future<bool> eliminar(String nombre) async {
     final buscado = normalizar(nombre);
-    final indice = _proveedoresPersonalizados.indexWhere(
-      (proveedor) => normalizar(proveedor) == buscado,
-    );
-    if (indice == -1) return;
-    _proveedoresPersonalizados.removeAt(indice);
-    notifyListeners();
+    final id = _idsPorNombre[buscado];
+    if (id == null || id <= 0) return false;
+
+    try {
+      await ApiService.instance.eliminarProveedor(id);
+      _proveedores.removeWhere((proveedor) => normalizar(proveedor) == buscado);
+      _idsPorNombre.remove(buscado);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 }

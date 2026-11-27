@@ -1,3 +1,5 @@
+import '../services/api_service.dart';
+
 /// Roles disponibles para iniciar sesión en el sistema.
 enum Rol {
   administrador,
@@ -17,13 +19,18 @@ enum Permiso {
 
 class Usuario {
   const Usuario({
+    this.id = 0,
     required this.usuario,
     required this.contrasena,
     required this.rol,
+    this.nombreCompleto = '',
   });
 
+  /// Identificador del usuario en la tabla Usuario.
+  final int id;
   final String usuario;
   final String contrasena;
+  final String nombreCompleto;
   final Rol rol;
 
   /// Devuelve el nombre del rol listo para mostrarse en pantalla.
@@ -56,23 +63,51 @@ class Usuario {
     }
     return permiso == Permiso.pagos || permiso == Permiso.corteCaja;
   }
+
+  factory Usuario.fromJson(Map<String, dynamic> json) {
+    return Usuario(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      usuario: json['usuario']?.toString() ?? '',
+      contrasena: '',
+      nombreCompleto: json['nombreCompleto']?.toString() ?? '',
+      rol: _rolDesde(json['rol']?.toString()),
+    );
+  }
 }
 
-/// Usuarios precargados en el sistema.
-const List<Usuario> usuariosRegistrados = [
-  Usuario(usuario: 'admin', contrasena: 'admin', rol: Rol.administrador),
-  Usuario(usuario: 'super', contrasena: 'super', rol: Rol.superusuario),
-  Usuario(usuario: 'user', contrasena: 'user', rol: Rol.usuario),
-];
-
-/// Valida las credenciales y devuelve el usuario autenticado, o `null` si no
-/// coinciden con ningún usuario registrado.
-Usuario? autenticar(String usuario, String contrasena) {
-  final nombre = usuario.trim();
-  for (final registrado in usuariosRegistrados) {
-    if (registrado.usuario == nombre && registrado.contrasena == contrasena) {
-      return registrado;
-    }
+Rol _rolDesde(String? valor) {
+  switch ((valor ?? '').trim().toUpperCase()) {
+    case 'ADMINISTRADOR':
+      return Rol.administrador;
+    case 'SUPERUSUARIO':
+      return Rol.superusuario;
+    default:
+      return Rol.usuario;
   }
-  return null;
+}
+
+/// Guarda el usuario autenticado durante la sesión actual.
+class Sesion {
+  Sesion._();
+
+  static Usuario? usuarioActual;
+
+  static int get usuarioId => usuarioActual?.id ?? 1;
+
+  static void iniciar(Usuario usuario) {
+    usuarioActual = usuario;
+  }
+
+  static void cerrar() {
+    usuarioActual = null;
+  }
+}
+
+/// Valida las credenciales contra la API y devuelve el usuario autenticado.
+///
+/// Lanza [ApiException] si la API no responde o las credenciales son
+/// incorrectas (código 401).
+Future<Usuario?> autenticar(String usuario, String contrasena) async {
+  final data = await ApiService.instance.login(usuario.trim(), contrasena);
+  return Usuario.fromJson(data);
 }

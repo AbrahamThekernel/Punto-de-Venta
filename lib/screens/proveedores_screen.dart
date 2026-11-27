@@ -21,6 +21,12 @@ class _ProveedoresScreenState extends State<ProveedoresScreen> {
   /// Acceso rápido a la instancia compartida de proveedores.
   ProveedoresStore get _store => ProveedoresStore.instance;
 
+  @override
+  void initState() {
+    super.initState();
+    _store.cargar();
+  }
+
   /// Muestra u oculta el detalle de una compra.
   void _alternar(int id) {
     setState(() {

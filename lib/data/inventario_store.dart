@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
 import 'data.dart';
+import 'usuarios.dart';
 
-/// Inventario en memoria, compartido entre las pantallas.
+/// Inventario respaldado por la API y la base de datos SQLite.
 ///
-/// Es un singleton simple: los cambios se pierden al cerrar la app. Cuando
-/// agregues base de datos (SQLite/Drift/Isar), solo hay que persistir
-/// [_productos] aquí; las pantallas no cambian.
+/// Mantiene una copia en memoria para que las pantallas puedan leer los
+/// productos de forma síncrona, pero todas las altas y cambios se envían al
+/// servidor. Al iniciar cada pantalla se llama a [cargar] para refrescar.
 class InventarioStore extends ChangeNotifier {
   InventarioStore._();
 
   static final InventarioStore instance = InventarioStore._();
 
-  final List<Producto> _productos = [...productosInventario];
+  final List<Producto> _productos = [];
+
+  bool _cargando = false;
+  String? _error;
+
+  /// Indica si hay una carga en curso.
+  bool get cargando => _cargando;
+
+  /// Último error de comunicación con la API, o null si todo está bien.
+  String? get error => _error;
 
   /// Devuelve una copia de solo lectura de todos los productos.
   List<Producto> get productos => List.unmodifiable(_productos);
@@ -45,42 +56,70 @@ class InventarioStore extends ChangeNotifier {
     );
   }
 
-  /// Registra un producto nuevo; devuelve false si los datos no son válidos o el nombre ya existe.
-  bool agregarProducto({
+  /// Carga (o recarga) el inventario desde la API.
+  Future<void> cargar({bool forzar = false}) async {
+    if (_cargando) return;
+    if (!forzar && _productos.isNotEmpty) return;
+
+    _cargando = true;
+    notifyListeners();
+    try {
+      final data = await ApiService.instance.getProductos();
+      _productos
+        ..clear()
+        ..addAll(data.map(Producto.fromJson));
+      _error = null;
+    } on ApiException catch (error) {
+      _error = error.message;
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Registra un producto nuevo; devuelve false si los datos no son válidos
+  /// o el nombre ya existe.
+  Future<bool> agregarProducto({
     required String nombre,
     required String marca,
     required int stockMinimo,
     required int stockMaximo,
     int cantidadInicial = 0,
     String descripcion = '',
-    // NUEVO: se recibe el precio para poder calcular el total de las ventas.
     double precio = 0,
-  }) {
+  }) async {
     final nombreNormalizado = _normalizar(nombre);
     if (nombreNormalizado.isEmpty || existe(nombreNormalizado)) return false;
     if (stockMinimo < 0 || stockMaximo < stockMinimo || cantidadInicial < 0) {
       return false;
     }
-    // NUEVO: el precio no puede ser negativo.
     if (precio < 0) return false;
 
-    _productos.add(
-      Producto(
+    try {
+      final data = await ApiService.instance.crearProducto(
         nombre: nombreNormalizado,
         marca: _normalizar(marca),
-        cantidad: cantidadInicial,
         stockMinimo: stockMinimo,
         stockMaximo: stockMaximo,
-        descripcion: descripcion.trim(),
+        cantidadInicial: cantidadInicial,
         precio: precio,
-      ),
-    );
-    notifyListeners();
-    return true;
+        descripcion: descripcion.trim(),
+      );
+      _productos.add(Producto.fromJson(data));
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Descuenta cierta cantidad de piezas de un producto (baja parcial).
-  bool darDeBajaParcial(String nombre, int cantidadBaja) {
+  Future<bool> darDeBajaParcial(String nombre, int cantidadBaja) async {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
 
@@ -91,99 +130,130 @@ class InventarioStore extends ChangeNotifier {
       return false;
     }
 
-    _productos[indice] = producto.copyWith(
-      cantidad: producto.cantidad - cantidadBaja,
-    );
-    notifyListeners();
-    return true;
+    try {
+      final data = await ApiService.instance.darDeBaja(
+        productoId: producto.id,
+        cantidad: cantidadBaja,
+        tipo: 'PARCIAL',
+        usuarioId: Sesion.usuarioId,
+      );
+      _productos[indice] = Producto.fromJson(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Deja el producto con 0 piezas sin eliminarlo del inventario.
-  bool darDeBajaTotal(String nombre) {
+  Future<bool> darDeBajaTotal(String nombre) async {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
 
     final producto = _productos[indice];
     if (!producto.activo || producto.cantidad == 0) return false;
 
-    _productos[indice] = producto.copyWith(cantidad: 0);
-    notifyListeners();
-    return true;
+    try {
+      final data = await ApiService.instance.darDeBaja(
+        productoId: producto.id,
+        cantidad: producto.cantidad,
+        tipo: 'TOTAL',
+        usuarioId: Sesion.usuarioId,
+      );
+      _productos[indice] = Producto.fromJson(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Actualiza el stock mínimo de un producto si el valor es válido.
-  bool actualizarStockMinimo(String nombre, int nuevoMinimo) {
+  Future<bool> actualizarStockMinimo(String nombre, int nuevoMinimo) async {
     final indice = _indiceDe(nombre);
     if (indice == -1) return false;
 
     final producto = _productos[indice];
     if (nuevoMinimo < 0 || nuevoMinimo > producto.stockMaximo) return false;
 
-    _productos[indice] = producto.copyWith(stockMinimo: nuevoMinimo);
-    notifyListeners();
-    return true;
+    try {
+      final data = await ApiService.instance.actualizarStockMinimo(
+        producto.id,
+        nuevoMinimo,
+      );
+      _productos[indice] = Producto.fromJson(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Marca un producto como baja temporal para ocultarlo del inventario activo.
-  void darDeBajaTemporal(String nombre) {
+  Future<bool> darDeBajaTemporal(String nombre) async {
     final indice = _indiceDe(nombre);
-    if (indice == -1 || !_productos[indice].activo) return;
+    if (indice == -1 || !_productos[indice].activo) return false;
 
-    _productos[indice] = _productos[indice].copyWith(
-      estado: EstadoInventario.bajaTemporal,
-    );
-    notifyListeners();
+    try {
+      final data = await ApiService.instance.darDeBajaTemporal(
+        _productos[indice].id,
+        Sesion.usuarioId,
+      );
+      _productos[indice] = Producto.fromJson(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 
   /// Vuelve a activar un producto que estaba en baja temporal.
-  void reactivar(String nombre) {
+  Future<bool> reactivar(String nombre) async {
     final indice = _indiceDe(nombre);
-    if (indice == -1 || _productos[indice].activo) return;
+    if (indice == -1 || _productos[indice].activo) return false;
 
-    _productos[indice] = _productos[indice].copyWith(
-      estado: EstadoInventario.activo,
-    );
-    notifyListeners();
-  }
-
-  // NUEVO: descuenta del inventario todos los productos de una venta ya pagada.
-  // Primero valida todas las existencias y después aplica los cambios, para no
-  // dejar el inventario a medias si algún producto ya no tiene suficiente stock.
-  bool registrarVenta(Map<String, int> cantidadesVendidas) {
-    if (cantidadesVendidas.isEmpty) return false;
-
-    // Validación previa de cada producto y cantidad solicitada.
-    for (final entry in cantidadesVendidas.entries) {
-      final indice = _indiceDe(entry.key);
-      if (indice == -1) return false;
-
-      final producto = _productos[indice];
-      if (!producto.activo ||
-          entry.value <= 0 ||
-          entry.value > producto.cantidad) {
-        return false;
-      }
-    }
-
-    // Aplicación de los descuentos al inventario.
-    for (final entry in cantidadesVendidas.entries) {
-      final indice = _indiceDe(entry.key);
-      final producto = _productos[indice];
-      _productos[indice] = producto.copyWith(
-        cantidad: producto.cantidad - entry.value,
+    try {
+      final data = await ApiService.instance.reactivarProducto(
+        _productos[indice].id,
       );
+      _productos[indice] = Producto.fromJson(data);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
     }
-
-    notifyListeners();
-    return true;
   }
 
   /// Elimina definitivamente un producto de la lista del inventario.
-  void darDeBajaPermanente(String nombre) {
+  Future<bool> darDeBajaPermanente(String nombre) async {
     final indice = _indiceDe(nombre);
-    if (indice == -1) return;
+    if (indice == -1) return false;
 
-    _productos.removeAt(indice);
-    notifyListeners();
+    try {
+      await ApiService.instance.eliminarProducto(_productos[indice].id);
+      _productos.removeAt(indice);
+      _error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      _error = error.message;
+      notifyListeners();
+      return false;
+    }
   }
 }

@@ -24,6 +24,7 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
   final _precio = TextEditingController();
   final _descripcion = TextEditingController();
   TextEditingController? _marcaController;
+  bool _guardando = false;
 
   // NUEVO: las cajas de texto usan letra negra en ambos temas.
   static const _inputTextStyle = TextStyle(color: Colors.black);
@@ -43,12 +44,14 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
     super.dispose();
   }
 
-  /// Valida el formulario y guarda el producto en el inventario.
-  void _guardar() {
+  /// Valida el formulario y guarda el producto en la base de datos.
+  Future<void> _guardar() async {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_guardando) return;
 
-    final agregado = _store.agregarProducto(
+    setState(() => _guardando = true);
+    final agregado = await _store.agregarProducto(
       nombre: _nombre.text,
       marca: _marcaController?.text ?? '',
       stockMinimo: int.parse(_stockMinimo.text.trim()),
@@ -58,11 +61,16 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
       precio: double.tryParse(_precio.text.trim().replaceAll(',', '.')) ?? 0,
       descripcion: _descripcion.text,
     );
+    if (!mounted) return;
+    setState(() => _guardando = false);
 
     if (!agregado) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo agregar el producto. Verifica los datos.'),
+        SnackBar(
+          content: Text(
+            _store.error ??
+                'No se pudo agregar el producto. Verifica los datos.',
+          ),
         ),
       );
       return;
@@ -321,8 +329,17 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                     ),
                     const SizedBox(height: 24),
                     ElevatedButton(
-                      onPressed: _guardar,
-                      child: const Text('GUARDAR PRODUCTO'),
+                      onPressed: _guardando ? null : _guardar,
+                      child: _guardando
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('GUARDAR PRODUCTO'),
                     ),
                   ],
                 ),
