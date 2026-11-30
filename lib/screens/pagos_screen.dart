@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/caja_store.dart';
 import '../data/data.dart';
-import '../data/ventas_store.dart';
+import '../services/ticket_printer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -13,6 +13,7 @@ class PagosScreen extends StatefulWidget {
     super.key,
     this.total = 485.50,
     this.registrarEnCaja = true,
+    this.lineas = const <TicketLine>[],
   });
 
   final double total;
@@ -20,6 +21,9 @@ class PagosScreen extends StatefulWidget {
   /// Cuando es false, el pago solo se devuelve a la pantalla de nueva venta;
   /// la venta completa se guarda después en la API.
   final bool registrarEnCaja;
+
+  /// Productos vendidos, para incluirlos en el ticket imprimible.
+  final List<TicketLine> lineas;
 
   /// Crea el estado del menú de pagos.
   @override
@@ -120,9 +124,7 @@ class _PagosScreenState extends State<PagosScreen> {
         );
         return;
       }
-      // El pago suelto también se refleja en el historial de ventas.
-      await VentasStore.instance.cargar(forzar: true);
-      if (!mounted) return;
+      // El pago suelto queda registrado en el corte de caja abierto.
     } else {
       pago = PagoRegistrado(
         folio: 0,
@@ -140,6 +142,37 @@ class _PagosScreenState extends State<PagosScreen> {
       _pagado = true;
       _pago = pago;
     });
+  }
+
+  /// Genera un ticket PDF y lo envía a la impresora del sistema.
+  Future<void> _imprimirTicket() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final pago = _pago;
+    final medio = _medio ?? pago?.medio ?? MedioPago.efectivo;
+    final esEfectivo = medio == MedioPago.efectivo;
+    final referencia = pago?.referencia ??
+        (_referencia.text.trim().isEmpty ? null : _referencia.text.trim());
+
+    try {
+      await TicketPrinter.printTicket(
+        TicketData(
+          titulo: 'COMPROBANTE DE PAGO',
+          fecha: pago?.fecha ?? DateTime.now(),
+          folio: pago?.folio,
+          medio: medio.label,
+          total: widget.total,
+          recibido: esEfectivo ? (pago?.recibido ?? _montoRecibido) : null,
+          cambio: esEfectivo ? (pago?.cambio ?? _cambio) : 0,
+          referencia: referencia,
+          esCredito: pago?.esCredito ?? _esCredito,
+          lineas: widget.lineas,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo imprimir el ticket.')),
+      );
+    }
   }
 
   /// Construye la pantalla de pagos (formulario o confirmación).
@@ -530,9 +563,7 @@ class _PagosScreenState extends State<PagosScreen> {
           ),
           const Spacer(),
           OutlinedButton.icon(
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Imprimiendo ticket...')),
-            ),
+            onPressed: _imprimirTicket,
             style: OutlinedButton.styleFrom(
               foregroundColor:
                   isDark ? AppColors.paleBlue : AppColors.blue,

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-// NUEVO: se importa services para poder cerrar la aplicación desde el menú.
-import 'package:flutter/services.dart';
 
 import '../data/caja_store.dart';
 import '../data/inventario_store.dart';
@@ -11,6 +9,7 @@ import '../main.dart';
 import '../theme/app_theme.dart';
 import 'corte_caja_screen.dart';
 import 'inventario_screen.dart';
+import 'login_screen.dart';
 import 'pagos_screen.dart';
 import 'proveedores_screen.dart';
 import 'reportes_screen.dart';
@@ -44,17 +43,17 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
-  // NUEVO: muestra una ventana modal de confirmación y, si el usuario acepta,
-  // cierra la aplicación.
-  Future<void> _salirDeLaAplicacion(BuildContext context) async {
+  // Muestra una ventana modal de confirmación y, si el usuario acepta,
+  // cierra la sesión y vuelve al inicio de sesión.
+  Future<void> _cerrarSesion(BuildContext context) async {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text(
-          'SALIR DE LA APLICACIÓN',
+          'CERRAR SESIÓN',
           style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1),
         ),
-        content: const Text('¿En verdad deseas salir de la aplicación?'),
+        content: const Text('¿Deseas cerrar sesión y volver al inicio?'),
         actions: [
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.black),
@@ -75,9 +74,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (confirmar == true && context.mounted) {
-      // Cierra la sesión y la aplicación (en Android cierra la actividad).
+      // Cierra la sesión y vuelve a la pantalla de inicio de sesión.
       Sesion.cerrar();
-      SystemNavigator.pop();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
     }
   }
 
@@ -182,10 +184,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                  // CAMBIO: el botón de salir ahora pide confirmación antes
-                  // de cerrar la aplicación.
+                  // CAMBIO: el botón de salir cierra la sesión y vuelve al
+                  // inicio de sesión.
                   IconButton(
-                    onPressed: () => _salirDeLaAplicacion(context),
+                    onPressed: () => _cerrarSesion(context),
                     // CAMBIO: el ícono de salir usa azul pálido en modo oscuro.
                     icon: Icon(
                       Icons.logout,

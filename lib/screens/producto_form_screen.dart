@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/data.dart';
 import '../data/inventario_store.dart';
+import '../data/proveedores_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -151,8 +151,11 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                                 final consulta = textEditingValue.text
                                     .trim()
                                     .toUpperCase();
-                                if (consulta.isEmpty) return marcasDisponibles;
-                                return marcasDisponibles.where(
+                                // Los proveedores vienen de la base de datos.
+                                final marcas =
+                                    ProveedoresStore.instance.proveedores;
+                                if (consulta.isEmpty) return marcas;
+                                return marcas.where(
                                   (marca) => marca.contains(consulta),
                                 );
                               },

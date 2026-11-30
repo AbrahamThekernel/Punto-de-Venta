@@ -4,6 +4,7 @@ import '../data/caja_store.dart';
 import '../data/data.dart';
 import '../data/inventario_store.dart';
 import '../data/ventas_store.dart';
+import '../services/ticket_printer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'pagos_screen.dart';
@@ -141,8 +142,19 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
 
     final pago = await Navigator.of(context).push<PagoRegistrado>(
       MaterialPageRoute(
-        builder: (_) =>
-            PagosScreen(total: total, registrarEnCaja: false),
+        builder: (_) => PagosScreen(
+          total: total,
+          registrarEnCaja: false,
+          lineas: lineas
+              .map(
+                (linea) => TicketLine(
+                  producto: linea.producto,
+                  cantidad: linea.cantidad,
+                  precioUnitario: linea.precioUnitario,
+                ),
+              )
+              .toList(growable: false),
+        ),
       ),
     );
 

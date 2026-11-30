@@ -837,7 +837,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+// 0.0.0.0 para que dispositivos móviles en la misma red puedan conectar.
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`API del punto de venta escuchando en http://localhost:${PORT}/api`);
   console.log('Usuarios de prueba: admin/admin, super/super, user/user');
 });
