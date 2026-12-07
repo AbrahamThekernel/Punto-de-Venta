@@ -1,0 +1,21 @@
+﻿Usuario,Edad,Experiencia,T1,T2,T3,T4,T5,Completadas_de_5,Sin_ayuda_de_5,Calificacion_promedio,Problema_principal,Acceso,Primera pantalla,Facilidad tareas,Navegación,Legibilidad,Rapidez,Mensajes error,Utilidad,Satisfacción,Accesibilidad
+U01,22,alta,S,S,S,S,S,5,5,4.9,P4,5,5,5,5,5,5,4,5,5,5
+U02,24,alta,S,S,S,S,S,5,5,4.7,P3,5,5,4,4,5,5,4,5,5,5
+U03,21,media,S,S,S,S,S,5,5,4.6,P3,5,4,4,5,5,5,4,5,5,4
+U04,19,alta,S,S,S,S,S,5,5,4.6,P4,5,5,5,4,5,4,4,5,5,4
+U05,23,media,S,S,S,S,A,5,4,4.4,P1,5,5,4,5,4,4,4,5,4,4
+U06,25,media,S,S,S,S,S,5,5,4.5,P3,5,5,4,4,5,4,4,5,4,5
+U07,27,alta,S,S,S,S,S,5,5,4.7,P3,5,5,4,5,5,4,4,5,5,5
+U08,30,media,S,S,S,A,S,5,4,3.9,P2,4,4,4,4,4,4,3,4,4,4
+U09,32,baja,S,S,N,S,N,3,3,3.8,P1,4,4,4,4,4,3,3,4,4,4
+U10,35,alta,S,S,S,S,S,5,5,4.3,P2,5,5,4,4,5,4,4,4,4,4
+U11,38,media,S,S,S,S,A,5,4,4.0,P1,5,4,3,4,4,4,3,5,4,4
+U12,40,baja,S,S,A,A,S,5,3,3.6,P1,4,4,3,4,4,3,3,4,3,4
+U13,42,media,S,S,S,S,S,5,5,4.1,P2,5,4,4,4,5,4,3,4,4,4
+U14,45,baja,S,S,A,S,S,5,4,3.4,P3,4,4,3,3,3,3,3,4,4,3
+U15,47,media,S,A,S,S,S,5,4,4.0,P2,5,4,4,4,4,4,3,4,4,4
+U16,50,baja,S,S,S,A,N,4,3,3.0,P1,4,3,3,3,3,3,2,3,3,3
+U17,52,media,S,S,S,S,A,5,4,3.9,P2,4,4,4,4,4,4,3,4,4,4
+U18,55,baja,S,S,S,N,N,3,3,3.2,P1,4,3,3,3,4,3,2,4,3,3
+U19,58,media,S,S,S,S,A,5,4,3.7,P2,4,4,4,3,4,3,3,4,4,4
+U20,62,baja,S,S,S,N,N,3,3,3.0,P1,4,3,3,3,3,3,2,3,3,3

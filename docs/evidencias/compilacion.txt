@@ -1,0 +1,21 @@
+﻿Evidencia de compilación y pruebas — Punto de Venta 1.0.1+2
+Fecha de verificación: 07/12/2026
+Entorno: Flutter 3.47.2 (stable) · Dart 3.13.2 · Windows
+
+Comandos ejecutados y resultado:
+1) flutter analyze
+   Resultado: No issues found! (ran in 8.9s)
+
+2) flutter test
+   Resultado: 00:02 +1: All tests passed!
+
+3) flutter build apk --release
+   Artefacto: dist/punto_de_venta-1.0.1.apk
+   Tamaño: 54,712,156 bytes (54.7 MB)
+   Firma: CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX
+   SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5
+
+4) flutter build web --release --base-href /Punto-de-Venta/
+   Artefacto: dist/web/ (index.html, main.dart.js, assets, manifest.json)
+
+Nota: la API Node.js + SQLite se ejecuta por separado con cd server && npm start.
