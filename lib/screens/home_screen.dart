@@ -13,6 +13,7 @@ import 'login_screen.dart';
 import 'pagos_screen.dart';
 import 'proveedores_screen.dart';
 import 'reportes_screen.dart';
+import 'usuarios_screen.dart';
 import 'ventas_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -122,6 +123,12 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.payments_outlined,
         permiso: Permiso.pagos,
         builder: (_) => const PagosScreen(),
+      ),
+      _MenuOption(
+        label: 'USUARIOS',
+        icon: Icons.group_add_outlined,
+        permiso: Permiso.usuarios,
+        builder: (_) => const UsuariosScreen(),
       ),
     ];
 

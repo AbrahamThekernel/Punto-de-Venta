@@ -326,6 +326,18 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
             valor: formatearMoneda(esperado),
             destacado: true,
           ),
+          // MEJORA U4: explica de dónde sale el efectivo esperado para evitar
+          // confusiones entre fondo inicial y ventas cobradas en efectivo.
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 6),
+            child: Text(
+              'Fondo inicial + ventas cobradas en efectivo.',
+              style: TextStyle(
+                color: isDark ? AppColors.paleBlue : AppColors.textMuted,
+                fontSize: 11,
+              ),
+            ),
+          ),
           const SizedBox(height: 14),
           TextField(
             controller: _contado,

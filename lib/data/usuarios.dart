@@ -15,7 +15,15 @@ enum Permiso {
   proveedores,
   reportes,
   pagos,
+  usuarios,
 }
+
+/// Nombre del rol usado en la tabla `Usuario`.
+String rolApi(Rol rol) => switch (rol) {
+      Rol.administrador => 'ADMINISTRADOR',
+      Rol.superusuario => 'SUPERUSUARIO',
+      Rol.usuario => 'USUARIO',
+    };
 
 class Usuario {
   const Usuario({
@@ -52,15 +60,14 @@ class Usuario {
   /// Determina si el usuario puede acceder a una sección del programa.
   ///
   /// - Superusuario: todas las funciones del programa.
-  /// - Administrador: todas las opciones excepto la creación de reportes.
+  /// - Administrador: todas las opciones excepto la creación de reportes
+  ///   y la administración de usuarios.
   /// - Usuario normal: solo los pagos y el corte de caja.
   bool puedeAcceder(Permiso permiso) {
-    if (esSuperusuario) {
-      return true;
-    }
-    if (esAdministrador) {
-      return permiso != Permiso.reportes;
-    }
+    // Solo el superusuario puede agregar/administrar usuarios.
+    if (permiso == Permiso.usuarios) return esSuperusuario;
+    if (esSuperusuario) return true;
+    if (esAdministrador) return permiso != Permiso.reportes;
     return permiso == Permiso.pagos || permiso == Permiso.corteCaja;
   }
 

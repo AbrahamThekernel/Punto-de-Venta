@@ -1,0 +1,65 @@
+# Publica la app Flutter Web en GitHub Pages (sitio estático).
+# Manual: "Manual para publicar y distribuir gratis aplicaciones Flutter" §7 (Flutter Web + GitHub Pages).
+name: Deploy Flutter Web to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Misma versión que en pubspec/entorno local.
+          flutter-version: '3.47.2'
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build web
+        # API_URL apunta al servidor de la base de datos (Node + SQLite) ya desplegado
+        # con HTTPS; GitHub Pages es estático y NO incluye base de datos (manual §7.3).
+        # Define el secreto/variable API_URL en el repositorio, ej. https://api.tu-dominio.com/api
+        run: |
+          flutter build web --release \
+            --base-href "${{ env.BASE_HREF }}" \
+            ${{ vars.API_URL != '' && format('--dart-define=API_URL={0}', vars.API_URL) || '' }}
+        env:
+          BASE_HREF: /${{ github.event.repository.name }}/
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

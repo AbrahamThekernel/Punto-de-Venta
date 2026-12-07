@@ -225,6 +225,28 @@ const productosSemilla = [
   },
 ];
 
+// Usuarios simulados (datos de ejemplo para pruebas; nada de información personal real).
+const usuariosSimulados = [
+  {
+    usuario: 'simulado.caja',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Cajera Simulada (datos de ejemplo)',
+    rol: 'USUARIO',
+  },
+  {
+    usuario: 'simulado.admin',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Administradora Simulada (datos de ejemplo)',
+    rol: 'ADMINISTRADOR',
+  },
+  {
+    usuario: 'simulado.super',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Superusuario Simulado (datos de ejemplo)',
+    rol: 'SUPERUSUARIO',
+  },
+];
+
 /** Inserta los catálogos iniciales solo la primera vez que se crea la BD. */
 export function seedDatabase() {
   const usuarios = db.prepare('SELECT COUNT(*) AS total FROM Usuario').get().total;
@@ -235,6 +257,15 @@ export function seedDatabase() {
     insertUsuario.run('admin', hashPassword('admin'), 'Administrador del sistema', 'ADMINISTRADOR');
     insertUsuario.run('super', hashPassword('super'), 'Superusuario del sistema', 'SUPERUSUARIO');
     insertUsuario.run('user', hashPassword('user'), 'Usuario de mostrador', 'USUARIO');
+  }
+
+  // Usuarios simulados (datos de ejemplo, sin información personal real).
+  // Se insertan con INSERT OR IGNORE para no duplicarlos en cada arranque.
+  const insertSimulado = db.prepare(
+    'INSERT OR IGNORE INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol) VALUES (?, ?, ?, ?)',
+  );
+  for (const u of usuariosSimulados) {
+    insertSimulado.run(u.usuario, hashPassword(u.contrasena), u.nombreCompleto, u.rol);
   }
 
   const metodosCount = db.prepare('SELECT COUNT(*) AS total FROM Metodo_Pago').get().total;

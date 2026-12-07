@@ -346,6 +346,18 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                         color: isDark ? Colors.white : AppColors.navy,
                       ),
                     ),
+                    // MEJORA U4: aclara por qué PAGAR está deshabilitado
+                    // cuando todavía no se agregó ningún producto.
+                    if (!haySeleccion)
+                      Text(
+                        'Agregue al menos un producto para continuar.',
+                        style: TextStyle(
+                          color: isDark
+                              ? AppColors.paleBlue
+                              : AppColors.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
                   ],
                 ),
               ),

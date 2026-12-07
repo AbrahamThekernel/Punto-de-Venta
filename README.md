@@ -41,6 +41,15 @@ Usuarios de prueba:
 | `super` | `super` | Superusuario |
 | `user` | `user` | Usuario |
 
+Usuarios **simulados** (datos de ejemplo, sin información personal real; sembrados
+en `server/src/db.js`, idempotentes):
+
+| Usuario | Contraseña | Rol |
+| --- | --- | --- |
+| `simulado.caja` | `simulado123` | Usuario |
+| `simulado.admin` | `simulado123` | Administrador |
+| `simulado.super` | `simulado123` | Superusuario |
+
 Para reiniciar la base de datos basta con detener la API, borrar
 `server/punto_venta.db` y volver a iniciarla.
 
@@ -120,3 +129,7 @@ La app incluye permisos de Internet y tráfico HTTP para desarrollo local
 ![alt text](screenshots/image-15.png)
 ![alt text](screenshots/image-16.png)
 
+
+# PUBLICAR (APK + GitHub Pages)
+
+Ver [PUBLISHING.md](PUBLISHING.md): APK firmado dist/punto_de_venta-1.0.1.apk, web para GitHub Pages en dist/web/, workflow .github/workflows/deploy-pages.yml, verificación de la base de datos desde otro dispositivo y usuarios simulados.

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { db, transaction, verifyPassword } from './db.js';
+import { db, hashPassword, transaction, verifyPassword } from './db.js';
 
 const PORT = Number(process.env.PORT || 3000);
 
@@ -107,6 +107,18 @@ function mapUsuario(row) {
     nombreCompleto: row.Nombre_Completo,
     rol: row.Rol,
   };
+}
+
+/** Exige que el usuario solicitante exista y sea SUPERUSUARIO. */
+function requireSuperusuario(solicitanteId) {
+  const solicitante = db
+    .prepare('SELECT * FROM Usuario WHERE ID_Usuario = ?')
+    .get(solicitanteId);
+  if (!solicitante) throw new HttpError(401, 'Usuario solicitante no existe');
+  if (solicitante.Rol !== 'SUPERUSUARIO') {
+    throw new HttpError(403, 'Solo el superusuario puede administrar usuarios');
+  }
+  return solicitante;
 }
 
 const PRODUCTO_SELECT = `
@@ -352,6 +364,55 @@ const server = http.createServer(async (req, res) => {
         throw new HttpError(401, 'Usuario o contraseña incorrectos');
       }
       return send(res, 200, mapUsuario(row));
+    }
+
+    // -----------------------------------------------------------------------
+    // Usuarios (solo superusuario)
+    // -----------------------------------------------------------------------
+    if (method === 'GET' && path === '/api/usuarios') {
+      const solicitanteId = requireInt(
+        url.searchParams.get('solicitanteId') ?? url.searchParams.get('usuarioId'),
+        'solicitanteId',
+        1,
+      );
+      requireSuperusuario(solicitanteId);
+      const usuarios = db.prepare('SELECT * FROM Usuario ORDER BY Nombre_Usuario').all();
+      return send(res, 200, usuarios.map(mapUsuario));
+    }
+
+    if (method === 'POST' && path === '/api/usuarios') {
+      const body = await readJson(req);
+      const solicitanteId = requireInt(
+        body.solicitanteId ?? body.usuarioId,
+        'solicitanteId',
+        1,
+      );
+      requireSuperusuario(solicitanteId);
+
+      const usuario = requireString(body.usuario, 'usuario', 30);
+      const contrasena = requireString(body.contrasena, 'contrasena', 100);
+      const nombreCompleto = requireString(body.nombreCompleto, 'nombreCompleto', 100);
+      const rol = normalizar(requireString(body.rol ?? 'USUARIO', 'rol', 30));
+      const rolesValidos = ['ADMINISTRADOR', 'SUPERUSUARIO', 'USUARIO'];
+      if (!rolesValidos.includes(rol)) {
+        throw new HttpError(400, 'Rol inválido. Usa ADMINISTRADOR, SUPERUSUARIO o USUARIO');
+      }
+
+      const existente = db
+        .prepare('SELECT ID_Usuario FROM Usuario WHERE Nombre_Usuario = ?')
+        .get(usuario);
+      if (existente) throw new HttpError(409, 'Ya existe un usuario con ese nombre');
+
+      const info = db
+        .prepare(`
+          INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol)
+          VALUES (?, ?, ?, ?)
+        `)
+        .run(usuario, hashPassword(contrasena), nombreCompleto, rol);
+      const row = db
+        .prepare('SELECT * FROM Usuario WHERE ID_Usuario = ?')
+        .get(info.lastInsertRowid);
+      return send(res, 201, mapUsuario(row));
     }
 
     // -----------------------------------------------------------------------

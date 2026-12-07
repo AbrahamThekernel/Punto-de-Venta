@@ -228,7 +228,18 @@ class _PagosScreenState extends State<PagosScreen> {
                   color: isDark ? Colors.white : AppColors.navy,
                 ),
               ),
-              const SizedBox(height: 12),
+              // MEJORA U4: indica por qué el botón COBRAR puede estar
+              // deshabilitado y qué datos faltan capturar.
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: Text(
+                  'Seleccione un medio y complete los datos para habilitar COBRAR.',
+                  style: TextStyle(
+                    color: isDark ? AppColors.paleBlue : AppColors.textMuted,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
               GridView.count(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,

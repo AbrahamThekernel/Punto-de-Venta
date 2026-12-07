@@ -137,6 +137,42 @@ class ApiService {
   }
 
   // ---------------------------------------------------------------------------
+  // Usuarios (solo superusuario)
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getUsuarios({
+    required int solicitanteId,
+  }) async {
+    return _list(
+      await _request(
+        'GET',
+        '/usuarios',
+        query: {'solicitanteId': '$solicitanteId'},
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> crearUsuario({
+    required int solicitanteId,
+    required String usuario,
+    required String contrasena,
+    required String nombreCompleto,
+    required String rol,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/usuarios',
+      body: {
+        'solicitanteId': solicitanteId,
+        'usuario': usuario,
+        'contrasena': contrasena,
+        'nombreCompleto': nombreCompleto,
+        'rol': rol,
+      },
+    );
+    return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
   // Productos / inventario
   // ---------------------------------------------------------------------------
   Future<List<Map<String, dynamic>>> getProductos() async {
