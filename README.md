@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # INICIO DEL PROYECTO DE PUNTO DE VENTA
 
 ## API REST + base de datos SQLite
@@ -95,6 +96,8 @@ La app incluye permisos de Internet y tráfico HTTP para desarrollo local
 | `POST` | `/api/caja/pagos` | Pago suelto |
 | `POST` | `/api/caja/cerrar` | Cerrar corte |
 | `GET` | `/api/reportes?periodo=NOVIEMBRE` | Reporte mensual |
+=======
+>>>>>>> bbba44f805b6842a4ada389cf20166f5fd723732
 
 # PANTALLA DE CARGA
 ![alt text](screenshots/image.png)
