@@ -789,7 +789,7 @@ for line in [
     "APK firmado:",
     "  CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX",
     "  SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5",
-    "  SHA-256 del APK: 227078fa54d0992df9864e295ef6548abf0c6af6f2b53ba3be4188233a5e6630",
+    "  SHA-256 del APK: 88f2c4c2856eeed835a3b5d9e36080d3e5e49b95c4e6725ffec2b8e34665277c",
 ]:
     run = code.add_run(("  " + line if line else "") + "\n")
     run.font.name = "Consolas"

@@ -86,13 +86,17 @@ class _LoginScreenState extends State<LoginScreen> {
               });
               try {
                 await ApiService.instance.probarConexion(url: controller.text);
+                if (!dialogContext.mounted) return;
                 setDialogState(
                   () => exito = 'El servidor respondió correctamente.',
                 );
               } on ApiException catch (fallo) {
+                if (!dialogContext.mounted) return;
                 setDialogState(() => error = fallo.message);
               } finally {
-                setDialogState(() => probando = false);
+                if (dialogContext.mounted) {
+                  setDialogState(() => probando = false);
+                }
               }
             }
 
