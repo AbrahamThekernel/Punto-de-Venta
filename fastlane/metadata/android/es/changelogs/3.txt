@@ -1,0 +1,7 @@
+Primera versión pública.
+
+• Nuevo identificador: mx.utng.puntodeventa.
+• La dirección del servidor se puede cambiar desde el inicio de sesión y se guarda en el dispositivo.
+• La fuente libre Roboto sustituye a la fuente propietaria anterior.
+• Las compilaciones de release funcionan aunque no exista un keystore privado.
+• Nuevo icono y metadatos para la ficha de tienda.

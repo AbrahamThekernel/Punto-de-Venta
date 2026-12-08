@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'screens/splash_screen.dart';
+import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 
-/// Punto de entrada de la aplicación: inicia Flutter y muestra la app.
-void main() {
+/// Punto de entrada de la aplicación: carga la configuración y muestra la app.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiService.init();
   runApp(const PuntoDeVentaApp());
 }
 

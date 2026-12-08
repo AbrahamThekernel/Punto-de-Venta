@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Error producido por la API (conexión, validación o servidor).
 class ApiException implements Exception {
@@ -17,8 +18,10 @@ class ApiException implements Exception {
 
 /// Cliente HTTP único para comunicarse con la API del punto de venta.
 ///
-/// La URL se puede cambiar al compilar:
+/// La URL se puede fijar al compilar con
 /// `flutter run --dart-define=API_URL=http://192.168.1.10:3000/api`
+/// o cambiar en tiempo de ejecución desde la pantalla de inicio de sesión
+/// (botón «SERVIDOR»). La dirección elegida se guarda en el dispositivo.
 ///
 /// Por defecto usa `localhost` en escritorio/web y `10.0.2.2` en el emulador
 /// de Android (la dirección con la que el emulador ve la computadora host).
@@ -28,16 +31,87 @@ class ApiService {
   static final ApiService instance = ApiService._();
 
   static const String _envUrl = String.fromEnvironment('API_URL');
+  static const String _prefsKey = 'api_base_url';
 
-  static String get baseUrl {
-    if (_envUrl.trim().isNotEmpty) {
-      final url = _envUrl.trim();
-      return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-    }
+  /// URL guardada por la persona usuaria; tiene prioridad sobre la de compilación.
+  static String? _savedUrl;
+
+  /// URL de fábrica (la de `--dart-define` o la predeterminada por plataforma).
+  static String get defaultBaseUrl {
+    final env = _envUrl.trim();
+    if (env.isNotEmpty) return _normalizar(env);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000/api';
     }
     return 'http://localhost:3000/api';
+  }
+
+  static String get baseUrl {
+    final saved = _savedUrl?.trim();
+    return saved != null && saved.isNotEmpty ? saved : defaultBaseUrl;
+  }
+
+  /// Carga la URL guardada. Debe llamarse una vez al arrancar la app.
+  static Future<void> init() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_prefsKey);
+      if (saved != null && saved.trim().isNotEmpty) {
+        _savedUrl = _normalizar(saved);
+      }
+    } catch (_) {
+      // Sin almacenamiento disponible se usa la URL de fábrica.
+    }
+  }
+
+  /// Devuelve un mensaje de error o `null` si la dirección es utilizable.
+  static String? validarBaseUrl(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return 'Escribe la dirección del servidor.';
+    final uri = Uri.tryParse(_normalizar(value));
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return 'Usa una dirección como http://192.168.1.10:3000/api';
+    }
+    return null;
+  }
+
+  /// Guarda una nueva dirección del servidor para las próximas peticiones.
+  static Future<void> setBaseUrl(String raw) async {
+    final error = validarBaseUrl(raw);
+    if (error != null) throw ApiException(error);
+    final value = _normalizar(raw);
+    _savedUrl = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKey, value);
+    } catch (_) {
+      // La URL queda activa en memoria aunque no se pueda persistir.
+    }
+  }
+
+  /// Vuelve a la dirección de fábrica y borra la guardada.
+  static Future<void> resetBaseUrl() async {
+    _savedUrl = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefsKey);
+    } catch (_) {
+      // Nada que borrar.
+    }
+  }
+
+  static String _normalizar(String raw) {
+    var value = raw.trim();
+    if (!value.startsWith('http://') && !value.startsWith('https://')) {
+      value = 'http://$value';
+    }
+    while (value.endsWith('/')) {
+      value = value.substring(0, value.length - 1);
+    }
+    if (!value.endsWith('/api')) value = '$value/api';
+    return value;
   }
 
   static const Duration _timeout = Duration(seconds: 12);

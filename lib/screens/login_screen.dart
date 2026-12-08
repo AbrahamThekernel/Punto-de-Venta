@@ -59,6 +59,87 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Permite cambiar la dirección de la API sin recompilar la app.
+  Future<void> _configurarServidor() async {
+    final controller = TextEditingController(text: ApiService.baseUrl);
+    String? error;
+    final guardado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Servidor de la API'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Dirección del servidor Node/SQLite. Ejemplo: '
+                    'http://192.168.1.10:3000/api',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'URL de la API',
+                      hintText: 'http://192.168.1.10:3000/api',
+                    ),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        color: AppColors.coral,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () async {
+                    await ApiService.resetBaseUrl();
+                    if (!dialogContext.mounted) return;
+                    Navigator.of(dialogContext).pop(true);
+                  },
+                  child: const Text('RESTABLECER'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('CANCELAR'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final mensaje = ApiService.validarBaseUrl(controller.text);
+                    if (mensaje != null) {
+                      setDialogState(() => error = mensaje);
+                      return;
+                    }
+                    await ApiService.setBaseUrl(controller.text);
+                    if (!dialogContext.mounted) return;
+                    Navigator.of(dialogContext).pop(true);
+                  },
+                  child: const Text('GUARDAR'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    controller.dispose();
+    if (guardado == true && mounted) {
+      setState(() => _error = null);
+    }
+  }
+
   /// Construye el formulario de inicio de sesión.
   @override
   Widget build(BuildContext context) {
@@ -167,6 +248,31 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 18),
+              TextButton.icon(
+                onPressed: _cargando ? null : _configurarServidor,
+                icon: const Icon(
+                  Icons.dns_outlined,
+                  size: 16,
+                  color: AppColors.blueLight,
+                ),
+                label: Text(
+                  'SERVIDOR: ${ApiService.baseUrl}',
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.blueLight,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Text(
+                'Toca la dirección para cambiarla si el servidor no responde.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 10),
               ),
             ],
           ),

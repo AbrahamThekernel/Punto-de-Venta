@@ -1,0 +1,78 @@
+# Receta de F-Droid (borrador) — mx.utng.puntodeventa
+#
+# Este archivo NO se incluye en el APK: es una plantilla para enviar la app a
+# fdroiddata (https://gitlab.com/fdroid/fdroiddata). El MR se abre contra ese
+# repositorio, no contra este.
+#
+# Antes de enviarlo:
+#   1. Sube el commit y el tag v1.0.2 a GitHub (`git push origin master --tags`).
+#   2. Copia este archivo a metadata/mx.utng.puntodeventa.yml en tu fork de
+#      fdroiddata y añade la metadata de tienda en
+#      metadata/mx.utng.puntodeventa/{en-US,es}/ (título, descripciones,
+#      capturas e icono; puedes partir de fastlane/metadata/android/).
+#   3. Comprueba la receta en Linux con `fdroid lint mx.utng.puntodeventa` y
+#      `fdroid build -v -l mx.utng.puntodeventa`.
+#   4. Abre el merge request contra fdroiddata explicando cómo probar la app.
+#
+# Requisitos ya cumplidos en el proyecto:
+#   - Licencia GPL-3.0-or-later (LICENSE).
+#   - Sin dependencias ni recursos propietarios (Roboto es Apache 2.0).
+#   - El build release funciona sin keystore privado.
+#   - Sin anuncios, trackers ni servicios de Google Play.
+#   - El servidor Node/SQLite es software libre y está en el mismo repositorio.
+
+Categories:
+  - Office
+  - Money
+
+License: GPL-3.0-or-later
+
+AuthorName: Abraham (UTNG)
+WebSite: https://github.com/AbrahamThekernel/Punto-de-Venta
+SourceCode: https://github.com/AbrahamThekernel/Punto-de-Venta
+IssueTracker: https://github.com/AbrahamThekernel/Punto-de-Venta/issues
+Changelog: https://github.com/AbrahamThekernel/Punto-de-Venta/blob/master/CHANGELOG.md
+
+AutoName: Punto de Venta
+
+RepoType: git
+Repo: https://github.com/AbrahamThekernel/Punto-de-Venta.git
+
+Builds:
+  - versionName: 1.0.2
+    versionCode: 3
+    commit: v1.0.2
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.47.2
+    # Quita plataformas que no se compilan en Android para reducir el escaneo.
+    rm:
+      - ios
+      - linux
+      - macos
+      - web
+      - windows
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get
+    # F-Droid escanea el código; la caché de pub no debe analizarse.
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release
+    # flutter.ndkVersion = 28.2.13676358 (r28c); Flutter lo declara en el Gradle.
+    ndk: r28c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.2
+CurrentVersionCode: 3
+
+# Notas para el revisor:
+#   - La app requiere el servidor incluido en server/ (Node.js 24 + node:sqlite).
+#     Para probarla: `cd server && npm start` y, en el login, tocar la dirección
+#     del servidor y escribir http://<IP>:3000/api.
+#   - No hay servicios externos obligatorios ni cuentas de terceros.
+#   - El APK de GitHub Releases usa una clave distinta; F-Droid firma con la suya.
