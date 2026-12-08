@@ -1,7 +1,44 @@
 import http from 'node:http';
-import { db, hashPassword, transaction, verifyPassword } from './db.js';
+import { db, demoMode, hashPassword, transaction, verifyPassword } from './db.js';
 
 const PORT = Number(process.env.PORT || 3000);
+const MAX_BODY_BYTES = 1_000_000;
+const LOGIN_WINDOW_MS = 60_000;
+const LOGIN_MAX_INTENTOS = 20;
+
+/** Intentos de login por IP para frenar el spam en la demo pública. */
+const intentosLogin = new Map();
+
+function ipCliente(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'desconocida';
+}
+
+function limitarLogin(req) {
+  const ahora = Date.now();
+  const ip = ipCliente(req);
+  const registro = intentosLogin.get(ip);
+  if (!registro || ahora - registro.inicio > LOGIN_WINDOW_MS) {
+    intentosLogin.set(ip, { inicio: ahora, total: 1 });
+    return;
+  }
+  registro.total += 1;
+  if (registro.total > LOGIN_MAX_INTENTOS) {
+    throw new HttpError(429, 'Demasiados intentos de acceso. Espera un minuto.');
+  }
+}
+
+const limpiezaIntentos = setInterval(() => {
+  const ahora = Date.now();
+  for (const [ip, registro] of intentosLogin) {
+    if (ahora - registro.inicio > LOGIN_WINDOW_MS * 5) intentosLogin.delete(ip);
+  }
+}, LOGIN_WINDOW_MS);
+limpiezaIntentos.unref();
+
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,6 +58,8 @@ function send(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     ...CORS_HEADERS,
   });
   res.end(body);
@@ -34,7 +73,14 @@ function sendError(res, error) {
 
 async function readJson(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new HttpError(413, 'La petición es demasiado grande');
+    }
+    chunks.push(chunk);
+  }
   if (chunks.length === 0) return {};
   const raw = Buffer.concat(chunks).toString('utf8');
   if (!raw.trim()) return {};
@@ -111,6 +157,9 @@ function mapUsuario(row) {
 
 /** Exige que el usuario solicitante exista y sea SUPERUSUARIO. */
 function requireSuperusuario(solicitanteId) {
+  if (demoMode) {
+    throw new HttpError(403, 'La administración de usuarios no está disponible en la demo pública');
+  }
   const solicitante = db
     .prepare('SELECT * FROM Usuario WHERE ID_Usuario = ?')
     .get(solicitanteId);
@@ -349,13 +398,19 @@ const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
 
     if (method === 'GET' && path === '/api/health') {
-      return send(res, 200, { ok: true, servicio: 'punto-de-venta-api', fecha: new Date().toISOString() });
+      return send(res, 200, {
+        ok: true,
+        servicio: 'punto-de-venta-api',
+        demo: demoMode,
+        fecha: new Date().toISOString(),
+      });
     }
 
     // -----------------------------------------------------------------------
     // Autenticación
     // -----------------------------------------------------------------------
     if (method === 'POST' && path === '/api/auth/login') {
+      limitarLogin(req);
       const body = await readJson(req);
       const usuario = requireString(body.usuario, 'usuario', 30);
       const contrasena = String(body.contrasena || '');
@@ -901,5 +956,9 @@ const server = http.createServer(async (req, res) => {
 // 0.0.0.0 para que dispositivos móviles en la misma red puedan conectar.
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`API del punto de venta escuchando en http://localhost:${PORT}/api`);
-  console.log('Usuarios de prueba: admin/admin, super/super, user/user');
+  if (demoMode) {
+    console.log('Modo demostración activo: usuarios demo y demo.caja (contraseña en DEMO_PASSWORD).');
+  } else {
+    console.log('Usuarios de prueba: admin/admin, super/super, user/user');
+  }
 });

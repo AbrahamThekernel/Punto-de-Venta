@@ -19,16 +19,21 @@ class ApiException implements Exception {
 /// Cliente HTTP único para comunicarse con la API del punto de venta.
 ///
 /// La URL se puede fijar al compilar con
-/// `flutter run --dart-define=API_URL=http://192.168.1.10:3000/api`
+/// `flutter build apk --dart-define=API_URL=https://midominio.com/api`
 /// o cambiar en tiempo de ejecución desde la pantalla de inicio de sesión
 /// (botón «SERVIDOR»). La dirección elegida se guarda en el dispositivo.
 ///
-/// Por defecto usa `localhost` en escritorio/web y `10.0.2.2` en el emulador
-/// de Android (la dirección con la que el emulador ve la computadora host).
+/// Las compilaciones `release` usan la demo pública de [publicBaseUrl], de modo
+/// que quien instala el APK puede entrar sin configurar nada. En desarrollo
+/// (`debug`) se usa `localhost` en escritorio/web y `10.0.2.2` en el emulador de
+/// Android (la dirección con la que el emulador ve la computadora host).
 class ApiService {
   ApiService._();
 
   static final ApiService instance = ApiService._();
+
+  /// Servidor de demostración incluido en las versiones publicadas.
+  static const String publicBaseUrl = 'https://punto-venta-utng.duckdns.org/api';
 
   static const String _envUrl = String.fromEnvironment('API_URL');
   static const String _prefsKey = 'api_base_url';
@@ -36,10 +41,11 @@ class ApiService {
   /// URL guardada por la persona usuaria; tiene prioridad sobre la de compilación.
   static String? _savedUrl;
 
-  /// URL de fábrica (la de `--dart-define` o la predeterminada por plataforma).
+  /// URL de fábrica (la de `--dart-define`, la demo pública o la local).
   static String get defaultBaseUrl {
     final env = _envUrl.trim();
     if (env.isNotEmpty) return _normalizar(env);
+    if (kReleaseMode) return publicBaseUrl;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000/api';
     }
@@ -72,7 +78,7 @@ class ApiService {
     if (uri == null ||
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
-      return 'Usa una dirección como http://192.168.1.10:3000/api';
+      return 'Usa una dirección como https://midominio.com/api';
     }
     return null;
   }
@@ -105,13 +111,32 @@ class ApiService {
   static String _normalizar(String raw) {
     var value = raw.trim();
     if (!value.startsWith('http://') && !value.startsWith('https://')) {
-      value = 'http://$value';
+      // En una red local se usa HTTP; en Internet, HTTPS por omisión.
+      value = '${_esDestinoLocal(value) ? 'http' : 'https'}://$value';
     }
     while (value.endsWith('/')) {
       value = value.substring(0, value.length - 1);
     }
     if (!value.endsWith('/api')) value = '$value/api';
     return value;
+  }
+
+  /// Indica si la dirección apunta a la propia máquina o a una red privada.
+  static bool _esDestinoLocal(String raw) {
+    final host = Uri.tryParse(
+      raw.contains('://') ? raw : 'http://$raw',
+    )?.host.toLowerCase();
+    if (host == null || host.isEmpty) return false;
+    if (host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1' ||
+        host == '10.0.2.2' ||
+        host.endsWith('.local')) {
+      return true;
+    }
+    if (host.startsWith('192.168.') || host.startsWith('10.')) return true;
+    if (RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(host)) return true;
+    return false;
   }
 
   static const Duration _timeout = Duration(seconds: 12);
@@ -188,13 +213,48 @@ class ApiService {
       rethrow;
     } on TimeoutException {
       throw ApiException(
-        'El servidor no respondió. Verifica que la API esté encendida en $baseUrl.',
+        'El servidor no respondió a tiempo ($baseUrl). '
+        'Revisa tu conexión a Internet o la dirección del servidor.',
       );
     } catch (_) {
       throw ApiException(
         'No se pudo conectar con el servidor ($baseUrl). '
-        'Enciende la API con "npm start" dentro de la carpeta server.',
+        'Revisa tu conexión a Internet o cambia la dirección del servidor.',
       );
+    }
+  }
+
+  /// Comprueba que la API responde.
+  ///
+  /// Sirve para validar una dirección antes de guardarla. Si se omite [url] se
+  /// usa la dirección configurada actualmente.
+  Future<Map<String, dynamic>> probarConexion({String? url}) async {
+    final base =
+        url == null || url.trim().isEmpty ? baseUrl : _normalizar(url);
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$base/health'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) {
+        throw ApiException(
+          'El servidor respondió con el código ${response.statusCode}.',
+          response.statusCode,
+        );
+      }
+      final data = _map(jsonDecode(utf8.decode(response.bodyBytes)));
+      if (data['ok'] != true) {
+        throw ApiException('La dirección responde, pero no es la API esperada.');
+      }
+      return data;
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('El servidor no respondió a tiempo ($base).');
+    } catch (_) {
+      throw ApiException('No se pudo conectar con $base.');
     }
   }
 

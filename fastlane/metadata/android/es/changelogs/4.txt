@@ -1,0 +1,6 @@
+Demo pública incluida.
+
+• La app se conecta a una demo pública con HTTPS, así que puedes entrar desde cualquier red sin instalar ni encender el servidor.
+• Nuevo botón «Probar conexión» en el diálogo del servidor.
+• Las direcciones escritas sin esquema usan HTTPS en Internet.
+• Mensajes de error más claros cuando el servidor no responde.

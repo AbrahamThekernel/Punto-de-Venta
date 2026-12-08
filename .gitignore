@@ -55,6 +55,9 @@ android/key.properties
 *.keystore
 *.p12
 
+# Configuración de despliegue (contiene DEMO_PASSWORD)
+deploy/**/.env
+
 # Artefactos de compilación y distribución (se adjuntan al Release, no a git)
 /dist/
 

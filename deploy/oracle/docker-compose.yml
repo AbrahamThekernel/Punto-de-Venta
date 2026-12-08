@@ -1,0 +1,62 @@
+name: punto-de-venta
+
+services:
+  api:
+    build:
+      context: ../../server
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      DB_PATH: /data/punto_venta.db
+      DEMO_MODE: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Copia .env.example a .env y define DEMO_PASSWORD}
+    volumes:
+      - datos:/data
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Copia .env.example a .env y define DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  datos:
+    name: punto_de_venta_datos
+  caddy_data:
+    name: punto_de_venta_caddy_data
+  caddy_config:
+    name: punto_de_venta_caddy_config

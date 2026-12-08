@@ -4,6 +4,23 @@ Todas las versiones notables de Punto de Venta. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 versionado semántico.
 
+## [1.0.3+4] — 2026-12-07
+
+### Añadido
+- Despliegue de la API en Oracle Cloud *Always Free* con Docker, Caddy (HTTPS
+  automático) y volumen persistente (`deploy/oracle/`), para que la app funcione
+  sin encender una computadora.
+- Modo demostración público (`DEMO_MODE=true`): cuentas `demo` y `demo.caja`,
+  administración de usuarios bloqueada y límite de intentos de login por IP.
+- Botón **PROBAR CONEXIÓN** en el diálogo del servidor.
+- Las versiones publicadas traen la dirección de la demo pública incluida.
+
+### Cambiado
+- Las direcciones sin esquema usan `https://` para Internet y `http://` solo en
+  `localhost` o redes privadas.
+- Los mensajes de error de conexión explican cómo revisar la red o cambiar de
+  servidor, sin asumir que la API corre en la misma computadora.
+
 ## [1.0.2+3] — 2026-12-07
 
 ### Cambiado

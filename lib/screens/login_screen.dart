@@ -63,11 +63,39 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _configurarServidor() async {
     final controller = TextEditingController(text: ApiService.baseUrl);
     String? error;
+    String? exito;
+    bool probando = false;
     final guardado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
+            Future<void> probar() async {
+              final mensaje = ApiService.validarBaseUrl(controller.text);
+              if (mensaje != null) {
+                setDialogState(() {
+                  error = mensaje;
+                  exito = null;
+                });
+                return;
+              }
+              setDialogState(() {
+                probando = true;
+                error = null;
+                exito = null;
+              });
+              try {
+                await ApiService.instance.probarConexion(url: controller.text);
+                setDialogState(
+                  () => exito = 'El servidor respondió correctamente.',
+                );
+              } on ApiException catch (fallo) {
+                setDialogState(() => error = fallo.message);
+              } finally {
+                setDialogState(() => probando = false);
+              }
+            }
+
             return AlertDialog(
               title: const Text('Servidor de la API'),
               content: Column(
@@ -75,8 +103,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Dirección del servidor Node/SQLite. Ejemplo: '
-                    'http://192.168.1.10:3000/api',
+                    'Dirección del servidor. Ejemplo público: '
+                    'https://midominio.com/api',
                     style: TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 12),
@@ -87,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'URL de la API',
-                      hintText: 'http://192.168.1.10:3000/api',
+                      hintText: 'https://midominio.com/api',
                     ),
                   ),
                   if (error != null) ...[
@@ -100,6 +128,28 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ],
+                  if (exito != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      exito!,
+                      style: const TextStyle(
+                        color: AppColors.blueLight,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: probando ? null : probar,
+                    icon: probando
+                        ? const SizedBox(
+                            height: 14,
+                            width: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.wifi_tethering, size: 16),
+                    label: Text(probando ? 'PROBANDO…' : 'PROBAR CONEXIÓN'),
+                  ),
                 ],
               ),
               actions: [
@@ -206,6 +256,26 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ],
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _cargando ? null : _configurarServidor,
+                    icon: const Icon(
+                      Icons.dns_outlined,
+                      size: 16,
+                      color: AppColors.blueLight,
+                    ),
+                    label: const Text(
+                      'CAMBIAR SERVIDOR',
+                      style: TextStyle(
+                        color: AppColors.blueLight,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 48),

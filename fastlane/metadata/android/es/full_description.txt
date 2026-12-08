@@ -8,8 +8,8 @@ Lo que puedes hacer:
 • Administrar proveedores y compras.
 • Consultar reportes de ventas por periodo.
 
-La app funciona con el servidor gratuito incluido en el proyecto (Node.js + SQLite). No tiene anuncios, rastreadores ni analítica de terceros. Los datos del negocio quedan en la base de datos que tú controlas.
+La app funciona con el servidor gratuito incluido en el proyecto (Node.js + SQLite). Las versiones publicadas ya apuntan a una demo pública con HTTPS, así que puedes probarla desde cualquier red sin instalar nada. No tiene anuncios, rastreadores ni analítica de terceros. Los datos del negocio quedan en la base de datos que tú controlas.
 
-Al abrir la app por primera vez, toca la dirección del servidor en la pantalla de inicio de sesión y escribe la URL de tu API (por ejemplo http://192.168.1.10:3000/api). La dirección se guarda en el dispositivo.
+Si usas tu propio servidor, abre la app, toca la dirección del servidor en la pantalla de inicio de sesión y escribe la URL de tu API (por ejemplo http://192.168.1.10:3000/api). La dirección se guarda en el dispositivo.
 
 Ideal para abarrotes, papelerías y tiendas de conveniencia.

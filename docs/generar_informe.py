@@ -295,7 +295,7 @@ para("Técnico Superior Universitario · Desarrollo de Aplicaciones Móviles", 7
      align=WD_ALIGN_PARAGRAPH.CENTER, after=8, line=1.0)
 para("Informe de pruebas de usabilidad con 20 usuarios", 17, True, color=NAVY,
      align=WD_ALIGN_PARAGRAPH.CENTER, after=2, line=1.02)
-para("Punto de Venta — Sistema de Gestión de Inventario · Versión 1.0.2+3", 10, color=BLUE,
+para("Punto de Venta — Sistema de Gestión de Inventario · Versión 1.0.3+4", 10, color=BLUE,
      align=WD_ALIGN_PARAGRAPH.CENTER, after=8)
 
 meta = doc.add_table(rows=2, cols=4)
@@ -342,7 +342,7 @@ table(
      ["Duración", "10 a 15 minutos por sesión: bienvenida, 5 tareas, cuestionario y cierre."],
      ["Instrumentos", "Observación con notas, registro S/A/N por tarea y cuestionario de 10 criterios (escala 1 a 5)."],
      ["Ética y datos", "Consentimiento verbal, registro anónimo, sin nombres, teléfonos ni imágenes de rostros."],
-     ["Versión probada", "Punto de Venta 1.0.2+3 (APK/escritorio) con la API local en ejecución."]],
+     ["Versión probada", "Punto de Venta 1.0.2+3 (misma interfaz que la 1.0.3+4), con la API local en ejecución."]],
     [3.0, 14.6], font=8.2,
 )
 

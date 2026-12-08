@@ -501,7 +501,7 @@ meta_rows = [
     ("Grupo", ""),
     ("Compañero o compañera", ""),
     ("Nombre de la aplicación", "Punto de Venta — Sistema de Gestión de Inventario"),
-    ("Versión distribuida", "1.0.2+3 (APK firmado y compilación web)"),
+    ("Versión distribuida", "1.0.3+4 (APK firmado y compilación web)"),
     ("Repositorio", "https://github.com/AbrahamThekernel/Punto-de-Venta"),
     ("Fecha", "07 de diciembre de 2026"),
 ]
@@ -571,7 +571,7 @@ callout("**Cómo leer este documento.** La primera parte cubre la ficha de distr
         "`docs/resultados_20_usuarios.csv`.", "info", 9)
 
 h3("Resumen ejecutivo")
-p("La versión **1.0.2+3** de Punto de Venta compila sin incidencias, pasa la prueba automatizada y "
+p("La versión **1.0.3+4** de Punto de Venta compila sin incidencias, pasa la prueba automatizada y "
   "genera un APK firmado y una compilación web. La ficha de distribución describe solo funciones "
   "implementadas y la revisión de seguridad confirma que el keystore y la base de datos quedan "
   "fuera de Git. Con 20 registros de prueba, el 83 % de las tareas se completó sin ayuda y el "
@@ -590,6 +590,7 @@ add_table(
     [["Modalidad", "Individual o en pareja, según la inscripción del grupo."],
      ["Opción de distribución", "GitHub Releases (APK firmado) + GitHub Pages (web estática)."],
      ["Usuarios de prueba", "`admin/admin` · `super/super` · `user/user`"],
+     ["Demo pública", "`demo` y `demo.caja`, con la contraseña definida en `DEMO_PASSWORD`"],
      ["Datos simulados", "`simulado.caja` · `simulado.admin` · `simulado.super` (contraseña `simulado123`)"],
      ["Instrumentos", "5 tareas, cuestionario de 10 criterios y registro anónimo U01–U20."]],
     [4.4, 13.0], font=8.8, header_font=8.8,
@@ -608,10 +609,10 @@ add_table(
         ["**Compañero o compañera**", ""],
         ["**Aplicación**", "Punto de Venta — Sistema de Gestión de Inventario"],
         ["**Repositorio**", "https://github.com/AbrahamThekernel/Punto-de-Venta"],
-        ["**Ruta de distribución**", "GitHub Releases (APK) y GitHub Pages (Web). La API Node.js + SQLite se sirve por separado."],
+        ["**Ruta de distribución**", "GitHub Releases (APK) y GitHub Pages (Web). La API Node.js + SQLite se despliega aparte con HTTPS."],
         ["**Enlace de descarga o acceso**", "Repositorio y releases: https://github.com/AbrahamThekernel/Punto-de-Venta/releases · Web: https://abrahamthekernel.github.io/Punto-de-Venta/ (por publicar)"],
         ["**Fecha**", "07/12/2026"],
-        ["**Versión distribuida**", "1.0.2+3 · ApplicationId `mx.utng.puntodeventa`"],
+        ["**Versión distribuida**", "1.0.3+4 · ApplicationId `mx.utng.puntodeventa`"],
     ],
     [4.6, 12.8], font=9, header_font=9,
 )
@@ -623,11 +624,12 @@ p("**Punto de Venta** es una aplicación Flutter para pequeños comercios que co
   "SQLite. El sistema maneja tres roles: **USUARIO** (pagos y corte de caja), "
   "**ADMINISTRADOR** (inventario, ventas, proveedores, pagos y corte) y **SUPERUSUARIO** "
   "(todas las funciones, incluidos reportes y usuarios).")
-p("La versión evaluada es la **1.0.2+3**. Se distribuye como APK firmado para Android y como "
-  "compilación web para GitHub Pages. En la web, GitHub Pages solo entrega archivos estáticos: "
-  "la API y la base de datos deben estar disponibles en otro servicio con HTTPS. Para la prueba "
-  "local se usó la API en `http://localhost:3000/api` y el emulador de Android en "
-  "`http://10.0.2.2:3000/api`.")
+p("La versión distribuida es la **1.0.3+4**. Se entrega como APK firmado para Android y como "
+  "compilación web para GitHub Pages. El APK publicado apunta a la demo pública con HTTPS en "
+  "`https://punto-venta-utng.duckdns.org/api`, así que permite iniciar sesión desde cualquier red "
+  "sin encender la API; la interfaz evaluada con usuarios es la misma de la 1.0.2+3. Para "
+  "desarrollo local se usa `http://localhost:3000/api` (escritorio) y "
+  "`http://10.0.2.2:3000/api` (emulador de Android).")
 
 add_table(
     ["Componente", "Tecnología", "Evidencia en el proyecto"],
@@ -675,13 +677,14 @@ add_table(
     [3.8, 13.6], font=8.8, header_font=8.8,
 )
 callout("**Coherencia con la versión real.** La ficha describe únicamente funciones implementadas "
-        "en la versión 1.0.2+3. La web publicada en GitHub Pages necesita la API en un servicio "
-        "aparte; no se promete que Pages proporcione base de datos. Las contraseñas y usuarios que "
-        "aparecen en las capturas son datos simulados de demostración.", "info", 8.8)
+        "en la versión 1.0.3+4. El APK publicado apunta a la demo pública con HTTPS "
+        "(`https://punto-venta-utng.duckdns.org/api`); la web de GitHub Pages necesita esa misma API "
+        "en un servicio aparte, porque Pages no proporciona base de datos. Las contraseñas y usuarios "
+        "que aparecen en las capturas son datos simulados de demostración.", "info", 8.8)
 
 h3("2.1 Texto sugerido para la tienda")
 p("El siguiente texto puede copiarse directamente en la ficha de GitHub Releases, en una "
-  "publicación o en la descripción de la app. Mantiene el mismo alcance que la versión 1.0.2+3.",
+  "publicación o en la descripción de la app. Mantiene el mismo alcance que la versión 1.0.3+4.",
   9.5, color=GRAY)
 
 box = doc.add_table(rows=1, cols=1)
@@ -758,7 +761,7 @@ add_table(
     ["N.º", "Evidencia", "Qué muestra", "Enlace o archivo", "Estado"],
     [
         ["1", "Compilación exitosa", "Comandos y salida de análisis, pruebas y compilación.", "`docs/evidencias/compilacion.txt` · `flutter analyze` y `flutter test`", "Verificado"],
-        ["2", "Paquete o sitio generado", "APK firmado y carpeta web compilada.", "`dist/punto_de_venta-1.0.2.apk` (55.8 MB) · `dist/web/`", "Verificado"],
+        ["2", "Paquete o sitio generado", "APK firmado y carpeta web compilada.", "`dist/punto_de_venta-1.0.3.apk` (55.8 MB) · `dist/web/`", "Verificado"],
         ["3", "Prueba de instalación o apertura", "Apertura en escritorio y emulador; capturas de pantallas reales.", "`docs/evidencias/capturas/` · `screenshots/`", "Verificado"],
         ["4", "Enlace de distribución probado", "Repositorio y rutas de release/Pages; falta publicar el release y activar Pages.", "https://github.com/AbrahamThekernel/Punto-de-Venta/releases", "Pendiente de publicar"],
         ["5", "README del repositorio", "Instrucciones de API, app, usuarios de prueba, endpoints y publicación.", "`README.md` · `PUBLISHING.md`", "Verificado"],
@@ -780,13 +783,13 @@ shade_paragraph(code, "0B2545")
 for line in [
     "flutter analyze  ->  No issues found! (ran in 12.2s)",
     "flutter test     ->  00:03 +1: All tests passed!",
-    "flutter build apk --release  ->  dist/punto_de_venta-1.0.2.apk",
+    "flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api  ->  dist/punto_de_venta-1.0.3.apk",
     "flutter build web --release --base-href /Punto-de-Venta/  ->  dist/web/",
     "",
     "APK firmado:",
     "  CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX",
     "  SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5",
-    "  SHA-256 del APK: 8445fd4462a9f04b13392a9652780701b23b19bd2b411869b40fb5c0bdcaf562",
+    "  SHA-256 del APK: 227078fa54d0992df9864e295ef6548abf0c6af6f2b53ba3be4188233a5e6630",
 ]:
     run = code.add_run(("  " + line if line else "") + "\n")
     run.font.name = "Consolas"
@@ -868,7 +871,7 @@ add_table(
         ["Muestra", "20 personas distintas, organizadas en 5 grupos de 4 para cuidar el tiempo y la variedad de edades y experiencia."],
         ["Duración", "10 a 15 minutos por sesión: bienvenida, 5 tareas, cuestionario final y agradecimiento."],
         ["Instrumentos", "Observación con notas, registro por tarea, cuestionario de 10 criterios (escala 1 a 5) y comentarios breves."],
-        ["Versión probada", "Punto de Venta 1.0.2+3, APK/escritorio con la API local en ejecución."],
+        ["Versión probada", "Punto de Venta 1.0.2+3 (interfaz evaluada), APK/escritorio con la API local en ejecución."],
         ["Registro", "Identificadores U01–U20; sin nombres completos, teléfonos ni datos sensibles."],
         ["Datos", "`docs/resultados_20_usuarios.csv` con tareas, calificaciones y problema principal."],
     ],
@@ -1224,7 +1227,7 @@ add_table(
      ["`docs/evidencias/compilacion.txt`", "Salida de análisis, pruebas, compilación y datos de firma del APK."],
      ["`docs/evidencias/exito_por_tarea.png`", "Gráfica de éxito sin ayuda por tarea."],
      ["`docs/evidencias/promedio_criterios.png`", "Gráfica de promedios del cuestionario final."],
-     ["`dist/punto_de_venta-1.0.2.apk`", "APK firmado para instalación directa en Android."],
+     ["`dist/punto_de_venta-1.0.3.apk`", "APK firmado para instalación directa en Android."],
      ["`dist/web/`", "Compilación web para GitHub Pages (la API se sirve aparte)."],
      ["`README.md` y `PUBLISHING.md`", "Instrucciones de ejecución, API, usuarios de prueba y publicación."]],
     [6.2, 11.2], font=8.8, header_font=8.8,
@@ -1248,7 +1251,7 @@ for line in [
     "flutter run",
     "",
     "# 3) APK firmado",
-    "flutter build apk --release --dart-define=API_URL=http://IP_DEL_SERVIDOR:3000/api",
+    "flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api",
     "",
     "# 4) Web para GitHub Pages",
     "flutter build web --release --base-href /Punto-de-Venta/ \\",

@@ -8,8 +8,8 @@ What you can do:
 • Manage suppliers and purchase orders.
 • Check sales reports by period.
 
-The app works with the free server included in the project (Node.js + SQLite). It has no ads, no trackers and no third-party analytics. Your business data stays in the database you control.
+The app works with the free server included in the project (Node.js + SQLite). Published builds already point to a public HTTPS demo, so you can try it from any network without installing anything. It has no ads, no trackers and no third-party analytics. Your business data stays in the database you control.
 
-On first start, open the login screen, tap the server address and type the URL of your API (for example http://192.168.1.10:3000/api). The address is saved on the device.
+If you run your own server, open the login screen, tap the server address and type the URL of your API (for example http://192.168.1.10:3000/api). The address is saved on the device.
 
 Ideal for grocery stores, stationery shops and convenience stores.

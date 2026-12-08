@@ -1,6 +1,6 @@
 name: punto_de_venta
 description: "Punto de Venta: inventario, ventas, pagos y corte de caja para pequeños comercios."
-version: 1.0.2+3
+version: 1.0.3+4
 environment:
   sdk: ^3.13.2
 dependencies:

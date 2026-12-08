@@ -5,7 +5,7 @@
 # repositorio, no contra este.
 #
 # Antes de enviarlo:
-#   1. Sube el commit y el tag v1.0.2 a GitHub (`git push origin master --tags`).
+#   1. Sube el commit y el tag v1.0.3 a GitHub (`git push origin master --tags`).
 #   2. Copia este archivo a metadata/mx.utng.puntodeventa.yml en tu fork de
 #      fdroiddata y añade la metadata de tienda en
 #      metadata/mx.utng.puntodeventa/{en-US,es}/ (título, descripciones,
@@ -39,9 +39,9 @@ RepoType: git
 Repo: https://github.com/AbrahamThekernel/Punto-de-Venta.git
 
 Builds:
-  - versionName: 1.0.2
-    versionCode: 3
-    commit: v1.0.2
+  - versionName: 1.0.3
+    versionCode: 4
+    commit: v1.0.3
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.47.2
@@ -61,18 +61,21 @@ Builds:
       - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release
+      - $$flutter$$/bin/flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api
     # flutter.ndkVersion = 28.2.13676358 (r28c); Flutter lo declara en el Gradle.
     ndk: r28c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.0.2
-CurrentVersionCode: 3
+CurrentVersion: 1.0.3
+CurrentVersionCode: 4
 
 # Notas para el revisor:
-#   - La app requiere el servidor incluido en server/ (Node.js 24 + node:sqlite).
-#     Para probarla: `cd server && npm start` y, en el login, tocar la dirección
-#     del servidor y escribir http://<IP>:3000/api.
-#   - No hay servicios externos obligatorios ni cuentas de terceros.
+#   - La app requiere la API incluida en server/ (Node.js 24 + node:sqlite). Hay
+#     una demo pública con HTTPS desplegada con deploy/oracle/ y DEMO_MODE=true;
+#     las cuentas de prueba están en PUBLISHING.md.
+#   - Para probarla en local: `cd server && DEMO_MODE=true npm start` y, en el
+#     login, tocar «SERVIDOR: …» y escribir http://<IP>:3000/api.
+#   - No hay servicios externos obligatorios ni cuentas de terceros: el servidor
+#     es software libre de este mismo repositorio.
 #   - El APK de GitHub Releases usa una clave distinta; F-Droid firma con la suya.

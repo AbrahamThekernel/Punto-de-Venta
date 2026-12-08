@@ -1,23 +1,48 @@
-# Publicación — Punto de Venta 1.0.2+3
+# Publicación — Punto de Venta 1.0.3+4
 
 Guía para distribuir la app por **GitHub Releases**, **GitHub Pages** y
 **F-Droid**, siguiendo el *Manual para publicar y distribuir gratis aplicaciones
 Flutter*. La app es GPL-3.0-or-later y no contiene servicios propietarios.
 
 - Paquete: `mx.utng.puntodeventa`
-- Versión: `1.0.2+3`
+- Versión: `1.0.3+4`
 - APK: `build/app/outputs/flutter-apk/app-release.apk` (no se versiona en git)
 - Servidor: `server/` (Node.js 24 + `node:sqlite`)
 
-## 1. La app necesita el servidor
+## 1. Dónde vive la API
 
-La API escucha en `0.0.0.0` y permite CORS, así que un dispositivo en la misma
-red puede usarla apuntando a `http://<IP_DEL_SERVIDOR>:3000/api`. GitHub Pages
-es estático y **no** incluye base de datos: la web necesita una API con HTTPS.
+La app no guarda datos localmente: siempre habla con la API de `server/`. Para que
+funcione en cualquier red sin encender una computadora, despliégala una vez en un
+servidor público con HTTPS. La receta lista para Oracle Cloud *Always Free* está
+en [`deploy/oracle/README.md`](deploy/oracle/README.md) (Docker + Caddy + volumen
+persistente).
 
-En la app, la dirección se cambia desde **Inicio de sesión → «SERVIDOR: …»** y
-se guarda en el dispositivo. También se puede fijar al compilar con
-`--dart-define=API_URL=...`.
+```bash
+# en la VM
+cd Punto-de-Venta/deploy/oracle
+cp .env.example .env      # DOMAIN y DEMO_PASSWORD
+docker compose up -d --build
+curl https://TU_DOMINIO/api/health
+```
+
+En la app, la dirección se cambia desde **Inicio de sesión → «SERVIDOR: …»**,
+donde también puedes probarla, y se guarda en el dispositivo. Al compilar se fija
+con `--dart-define=API_URL=https://TU_DOMINIO/api`, de modo que quien instale el
+APK no tenga que escribir nada.
+
+GitHub Pages es estático y **no** incluye base de datos: la web necesita la misma
+API con HTTPS.
+
+### Modo demostración
+
+Con `DEMO_MODE=true` el servidor crea solo las cuentas `demo` y `demo.caja`
+(contraseña `DEMO_PASSWORD`), bloquea la administración de usuarios y limita el
+login a 20 intentos por minuto y por IP. Es lo recomendado para una URL pública:
+cualquiera puede probar la app, pero no acceder a cuentas de administración con
+contraseñas conocidas.
+
+> Una demo pública es de solo prueba: cualquiera con la contraseña puede cambiar
+> inventario y ventas. No cargues datos reales de clientes.
 
 ## 2. Firma
 
@@ -50,7 +75,7 @@ APK. Nunca los subas a git, a un Release ni a la nube compartida.
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release
+flutter build apk --release --dart-define=API_URL=https://TU_DOMINIO/api
 ```
 
 Verifica el resultado:
@@ -60,7 +85,7 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Guarda una copia con nombre de versión (por ejemplo
-`dist/punto_de_venta-1.0.2.apk`) solo para adjuntarla al Release; `dist/` está
+`dist/punto_de_venta-1.0.3.apk`) solo para adjuntarla al Release; `dist/` está
 ignorado por git.
 
 ## 4. GitHub Releases
@@ -70,12 +95,12 @@ ignorado por git.
 
    ```bash
    git add -A
-   git commit -m "Punto de Venta 1.0.2"
-   git tag -a v1.0.2 -m "Punto de Venta 1.0.2"
+   git commit -m "Punto de Venta 1.0.3"
+   git tag -a v1.0.3 -m "Punto de Venta 1.0.3"
    git push origin master --tags
    ```
 
-3. En GitHub: *Releases → Draft a new release*, elige `v1.0.2`, adjunta el APK
+3. En GitHub: *Releases → Draft a new release*, elige `v1.0.3`, adjunta el APK
    firmado y pega las notas de `CHANGELOG.md`.
 4. No adjuntes keystore, `key.properties`, `punto_venta.db` ni datos de usuarios.
 
@@ -107,8 +132,10 @@ enviarla:
 1. Crea una cuenta en GitLab y haz fork de
    [`fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata).
 2. Copia la receta a `metadata/mx.utng.puntodeventa.yml`, ajusta `commit` al tag
-   publicado y la versión de Flutter.
-3. Abre un *merge request* explicando cómo probar la app con el servidor.
+   publicado, la versión de Flutter y añade
+   `--dart-define=API_URL=https://TU_DOMINIO/api` al comando de build para que la
+   app recién instalada ya tenga servidor.
+3. Abre un *merge request* explicando cómo probar la app con la demo pública.
 4. Atiende la revisión: suelen pedir builds reproducibles y confirmar que el
    APK corresponde al código del tag.
 
@@ -118,16 +145,22 @@ no se puede actualizar encima con el APK de GitHub.
 
 ## 7. Antes de publicar de verdad
 
-- Cambia las contraseñas de demostración (`admin`, `super`, `user`,
-  `simulado.*`) y elimina las cuentas que no se usen.
-- Sirve la API por **HTTPS** con un certificado válido y restringe CORS.
+- Despliega la API con `DEMO_MODE=true` y cambia `DEMO_PASSWORD` antes de
+  compartir la URL.
+- Si vas a usarla con datos reales, desactiva `DEMO_MODE`, crea cuentas propias y
+  elimina `admin/admin`, `super/super`, `user/user` y los usuarios `simulado.*`.
+- Sirve la API solo por **HTTPS** (Caddy lo hace automático) y no publiques el
+  puerto `3000`.
 - Define la política de privacidad y el aviso de tratamiento de datos.
-- Configura respaldos automáticos de SQLite y prueba la restauración.
+- Configura respaldos automáticos de SQLite y prueba la restauración
+  (`deploy/oracle/README.md`, sección 7).
 - Revisa que no haya datos reales de clientes en capturas ni en la base.
 - Comprueba el historial de git antes de publicar:
   `git log --all -- android/key.properties`.
 
 ## 8. Usuarios de prueba
+
+Servidor local (`DEMO_MODE` desactivado):
 
 | Usuario | Contraseña | Rol |
 | --- | --- | --- |
@@ -137,6 +170,13 @@ no se puede actualizar encima con el APK de GitHub.
 | `simulado.caja` | `simulado123` | Usuario (datos de ejemplo) |
 | `simulado.admin` | `simulado123` | Administrador (datos de ejemplo) |
 | `simulado.super` | `simulado123` | Superusuario (datos de ejemplo) |
+
+Servidor con `DEMO_MODE=true` (el de la demo pública):
+
+| Usuario | Contraseña | Rol |
+| --- | --- | --- |
+| `demo` | `DEMO_PASSWORD` (por omisión `demo123`) | Administrador |
+| `demo.caja` | `DEMO_PASSWORD` | Usuario |
 
 Las cuentas `simulado.*` existen solo para demostraciones; no son personas
 reales.

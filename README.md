@@ -4,26 +4,44 @@ Aplicación Flutter para pequeños comercios: control de inventario, ventas, cob
 proveedores, reportes y corte de caja. Los datos viven en una base SQLite
 administrada por una API REST incluida en `server/`.
 
-- **Versión:** 1.0.2+3
+La API puede correr en tu computadora o en un servidor público con HTTPS. Con la
+API desplegada, cualquier persona puede entrar desde cualquier red sin encender
+nada; la guía está en [deploy/oracle/README.md](deploy/oracle/README.md).
+
+- **Versión:** 1.0.3+4
 - **Paquete Android:** `mx.utng.puntodeventa`
 - **Licencia:** GPL-3.0-or-later (ver [LICENSE](LICENSE))
 - **Plataformas:** Android (principal), web y escritorio
 
-> **La app necesita el servidor.** No usa servicios en la nube ni anuncios: se
-> conecta a la API Node/SQLite de este repositorio. Sin el servidor encendido no
-> se puede iniciar sesión.
+> **Modo demostración.** El servidor puede arrancar con `DEMO_MODE=true` para
+> publicar una demo abierta: crea las cuentas `demo` y `demo.caja`, bloquea la
+> administración de usuarios y limita los intentos de acceso. En ese modo no se
+> crean las cuentas `admin`, `super`, `user` ni las simuladas.
 
 ## Contenido
 
+- [Usar la demo publicada](#usar-la-demo-publicada)
 - [Requisitos](#requisitos)
 - [Levantar la API](#1-levantar-la-api)
 - [Ejecutar la app](#2-ejecutar-la-app)
 - [Elegir el servidor desde la app](#3-elegir-el-servidor-desde-la-app)
 - [Endpoints principales](#4-endpoints-principales)
 - [Compilar y firmar](#5-compilar-y-firmar)
-- [Pruebas](#6-pruebas)
+- [Pruebas](#6-pruevas)
 - [Publicación](#7-publicación)
 - [Capturas](#capturas)
+
+## Usar la demo publicada
+
+Si solo quieres probar la app, no necesitas instalar Node ni encender la API:
+
+1. Descarga el APK desde **Releases** e instálalo.
+2. Entra con la cuenta de demostración que aparece en las notas del Release.
+3. Si la dirección del servidor cambia, toca **«SERVIDOR: …»** en el inicio de
+   sesión y escribe la nueva URL (`https://…/api`).
+
+El APK publicado trae la dirección del servidor de demostración incluida, así que
+funciona en Wi-Fi o datos móviles desde cualquier lugar.
 
 ## Requisitos
 
@@ -40,8 +58,21 @@ npm start
 ```
 
 La API queda en `http://localhost:3000/api` y crea `server/punto_venta.db` con
-usuarios, métodos de pago, proveedores y productos de ejemplo. Variables
-opcionales: `PORT` (3000) y `DB_PATH`.
+usuarios, métodos de pago, proveedores y productos de ejemplo.
+
+Variables de entorno:
+
+| Variable | Por omisión | Uso |
+| --- | --- | --- |
+| `PORT` | `3000` | Puerto HTTP |
+| `DB_PATH` | `server/punto_venta.db` | Ruta de la base SQLite |
+| `DEMO_MODE` | desactivado | `true` para demo pública |
+| `DEMO_PASSWORD` | `demo123` | Contraseña de `demo` y `demo.caja` |
+
+```bash
+# Demo pública en local
+DEMO_MODE=true DEMO_PASSWORD=mi-clave npm start
+```
 
 Esquema (según `docs/Modelado_BD_Sistema_Gestion_Inventario.docx`):
 
@@ -56,7 +87,7 @@ Esquema (según `docs/Modelado_BD_Sistema_Gestion_Inventario.docx`):
 | `Baja_Producto` | Bajas parciales, totales y temporales |
 | `Corte_Caja` | Apertura, cierre y totales del turno |
 
-Usuarios de demostración:
+Usuarios de demostración en local (`DEMO_MODE` desactivado):
 
 | Usuario | Contraseña | Rol |
 | --- | --- | --- |
@@ -72,8 +103,29 @@ Usuarios **simulados** (datos de ejemplo, sin información personal real):
 | `simulado.admin` | `simulado123` | Administrador |
 | `simulado.super` | `simulado123` | Superusuario |
 
+Con `DEMO_MODE=true` solo existen estas cuentas:
+
+| Usuario | Contraseña | Rol |
+| --- | --- | --- |
+| `demo` | `DEMO_PASSWORD` (por omisión `demo123`) | Administrador |
+| `demo.caja` | `DEMO_PASSWORD` | Usuario |
+
 Cambia estas contraseñas antes de usar la app con datos reales. Para reiniciar
 la base, detén la API, borra `server/punto_venta.db` y vuelve a iniciarla.
+
+### API pública 24/7
+
+Para que la app funcione sin encender tu computadora, despliega `server/` en una
+VM con Docker y HTTPS. Está todo listo en [deploy/oracle](deploy/oracle/README.md):
+Dockerfile, `docker-compose.yml` con Caddy (certificado automático) y un volumen
+persistente para la base.
+
+```bash
+cd deploy/oracle
+cp .env.example .env   # define DOMAIN y DEMO_PASSWORD
+docker compose up -d --build
+curl https://TU_DOMINIO/api/health
+```
 
 ## 2. Ejecutar la app
 
@@ -93,14 +145,18 @@ También puedes fijarla al compilar:
 
 ```bash
 flutter run --dart-define=API_URL=http://192.168.1.10:3000/api
+flutter build apk --release --dart-define=API_URL=https://TU_DOMINIO/api
 ```
+
+Si escribes una dirección sin `http://` o `https://`, la app usa `https://` para
+Internet y `http://` solo para `localhost` o direcciones de red privada.
 
 ## 3. Elegir el servidor desde la app
 
 En la pantalla de inicio de sesión, toca la línea **«SERVIDOR: …»** para abrir el
-diálogo donde puedes escribir la dirección de la API, guardarla o restablecer la
-de fábrica. La dirección se conserva en el dispositivo, así que un APK publicado
-sirve en cualquier red sin recompilar.
+diálogo donde puedes escribir la dirección de la API, probarla con **«PROBAR
+CONEXIÓN»**, guardarla o restablecer la de fábrica. La dirección se conserva en el
+dispositivo, así que un APK publicado sirve en cualquier red sin recompilar.
 
 ## 4. Endpoints principales
 
@@ -169,14 +225,18 @@ Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión.
 ## 7. Publicación
 
 - **GitHub Releases:** adjunta el APK firmado y las notas de `CHANGELOG.md`.
-  El APK no se versiona en git; se sube como activo del Release.
+  El APK no se versiona en git; se sube como activo del Release. Compílalo con
+  `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo instale no
+  tenga que configurar nada.
 - **GitHub Pages:** `.github/workflows/deploy-pages.yml` compila la web en cada
   push a `master`. Configura la variable `API_URL` con la URL HTTPS del servidor.
 - **F-Droid:** el proyecto está preparado para compilar sin keystore propio y sin
   contenido no libre. La receta de ejemplo y los metadatos están en
-  `docs/fdroid/` y `fastlane/metadata/android/`.
+  `docs/fdroid/` y `fastlane/metadata/android/`; añade también `API_URL` en la
+  receta para que la versión de F-Droid funcione al instalarse.
 
-Instrucciones detalladas en [PUBLISHING.md](PUBLISHING.md).
+Instrucciones detalladas en [PUBLISHING.md](PUBLISHING.md) y
+[deploy/oracle/README.md](deploy/oracle/README.md).
 
 ## Capturas
 

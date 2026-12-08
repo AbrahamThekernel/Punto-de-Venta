@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dbPath = process.env.DB_PATH || join(__dirname, '..', 'punto_venta.db');
 
+/** Modo demostración pública: no siembra las cuentas admin/super/user. */
+export const demoMode = /^(1|true|yes|si|sí)$/i.test(String(process.env.DEMO_MODE || ''));
+const demoPassword = process.env.DEMO_PASSWORD || 'demo123';
+
 export const db = new DatabaseSync(dbPath);
 
 db.exec('PRAGMA foreign_keys = ON;');
@@ -250,22 +254,63 @@ const usuariosSimulados = [
 /** Inserta los catálogos iniciales solo la primera vez que se crea la BD. */
 export function seedDatabase() {
   const usuarios = db.prepare('SELECT COUNT(*) AS total FROM Usuario').get().total;
-  if (usuarios === 0) {
-    const insertUsuario = db.prepare(
-      'INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol) VALUES (?, ?, ?, ?)',
-    );
-    insertUsuario.run('admin', hashPassword('admin'), 'Administrador del sistema', 'ADMINISTRADOR');
-    insertUsuario.run('super', hashPassword('super'), 'Superusuario del sistema', 'SUPERUSUARIO');
-    insertUsuario.run('user', hashPassword('user'), 'Usuario de mostrador', 'USUARIO');
-  }
-
-  // Usuarios simulados (datos de ejemplo, sin información personal real).
-  // Se insertan con INSERT OR IGNORE para no duplicarlos en cada arranque.
-  const insertSimulado = db.prepare(
+  const insertUsuario = db.prepare(
     'INSERT OR IGNORE INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol) VALUES (?, ?, ?, ?)',
   );
-  for (const u of usuariosSimulados) {
-    insertSimulado.run(u.usuario, hashPassword(u.contrasena), u.nombreCompleto, u.rol);
+  const crearCuentaDemo = db.prepare(
+    `INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(Nombre_Usuario) DO UPDATE SET Contrasena = excluded.Contrasena`,
+  );
+
+  if (usuarios === 0) {
+    if (demoMode) {
+      // Cuentas de la demo pública: sin acceso a la administración de usuarios.
+      crearCuentaDemo.run(
+        'demo',
+        hashPassword(demoPassword),
+        'Cuenta de demostración',
+        'ADMINISTRADOR',
+      );
+      crearCuentaDemo.run(
+        'demo.caja',
+        hashPassword(demoPassword),
+        'Caja de demostración',
+        'USUARIO',
+      );
+    } else {
+      insertUsuario.run('admin', hashPassword('admin'), 'Administrador del sistema', 'ADMINISTRADOR');
+      insertUsuario.run('super', hashPassword('super'), 'Superusuario del sistema', 'SUPERUSUARIO');
+      insertUsuario.run('user', hashPassword('user'), 'Usuario de mostrador', 'USUARIO');
+    }
+  }
+
+  if (!demoMode) {
+    // Usuarios simulados (datos de ejemplo, sin información personal real).
+    // Se insertan con INSERT OR IGNORE para no duplicarlos en cada arranque.
+    for (const u of usuariosSimulados) {
+      insertUsuario.run(u.usuario, hashPassword(u.contrasena), u.nombreCompleto, u.rol);
+    }
+  } else if (usuarios > 0) {
+    // Volumen creado antes en modo normal: invalida las cuentas con contraseña
+    // conocida para que no queden accesibles en la demo pública y refresca la
+    // contraseña de las cuentas demo si cambió DEMO_PASSWORD.
+    db.prepare(
+      `UPDATE Usuario SET Contrasena = ?
+       WHERE Nombre_Usuario IN ('admin', 'super', 'user', 'simulado.caja', 'simulado.admin', 'simulado.super')`,
+    ).run(hashPassword(randomBytes(32).toString('hex')));
+    crearCuentaDemo.run(
+      'demo',
+      hashPassword(demoPassword),
+      'Cuenta de demostración',
+      'ADMINISTRADOR',
+    );
+    crearCuentaDemo.run(
+      'demo.caja',
+      hashPassword(demoPassword),
+      'Caja de demostración',
+      'USUARIO',
+    );
   }
 
   const metodosCount = db.prepare('SELECT COUNT(*) AS total FROM Metodo_Pago').get().total;

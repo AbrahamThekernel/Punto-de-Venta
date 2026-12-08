@@ -1,0 +1,6 @@
+Public demo server included.
+
+• The app now connects to a public HTTPS demo, so you can sign in from any network without installing or starting the server.
+• New "Test connection" button in the server dialog.
+• Addresses typed without a scheme use HTTPS on the internet.
+• Clearer error messages when the server cannot be reached.
