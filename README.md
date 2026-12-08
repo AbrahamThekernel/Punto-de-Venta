@@ -229,7 +229,8 @@ Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión.
   `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo instale no
   tenga que configurar nada.
 - **GitHub Pages:** `.github/workflows/deploy-pages.yml` compila la web en cada
-  push a `master`. Configura la variable `API_URL` con la URL HTTPS del servidor.
+  push a `master`. Activa *Settings → Pages → Source: GitHub Actions* y define la
+  variable `API_URL` con la URL HTTPS del servidor.
 - **F-Droid:** el proyecto está preparado para compilar sin keystore propio y sin
   contenido no libre. La receta de ejemplo y los metadatos están en
   `docs/fdroid/` y `fastlane/metadata/android/`; añade también `API_URL` en la

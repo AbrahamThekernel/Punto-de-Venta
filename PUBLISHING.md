@@ -111,10 +111,12 @@ desinstalar una para instalar la otra.
 ## 5. GitHub Pages
 
 `.github/workflows/deploy-pages.yml` compila la web en cada push a `master` y la
-publica con `base-href` `/<nombre-del-repo>/`. Configura en *Settings → Secrets
-and variables → Actions* la variable `API_URL` con la URL HTTPS de la API
-(por ejemplo `https://api.tu-dominio.com/api`). Sin ella, la web abre pero no
-puede iniciar sesión.
+publica con `base-href` `/<nombre-del-repo>/`. En *Settings → Pages → Build and
+deployment → Source* elige **GitHub Actions** (si no, el paso *Setup Pages*
+falla con «Get Pages site failed»). Después configura en *Settings → Secrets and
+variables → Actions* la variable `API_URL` con la URL HTTPS de la API (por
+ejemplo `https://punto-venta-utng.duckdns.org/api`). Sin ella, la web usa la
+misma demo pública que el APK.
 
 ## 6. F-Droid
 
