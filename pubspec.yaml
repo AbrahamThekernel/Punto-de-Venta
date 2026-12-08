@@ -1,6 +1,6 @@
 name: punto_de_venta
-description: "A new Flutter project."
-version: 1.0.1+2
+description: "Punto de Venta: inventario, ventas, pagos y corte de caja para pequeños comercios."
+version: 1.0.2+3
 environment:
   sdk: ^3.13.2
 dependencies:
@@ -10,22 +10,23 @@ dependencies:
   http: ^1.6.0
   printing: ^5.15.1
   pdf: ^3.13.1
+  shared_preferences: ^2.5.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
-  # NUEVO: fuente Arial incluida como asset para usarla en toda la app.
+  # Fuente Roboto (Apache 2.0) incluida como asset para usarla en toda la app.
   fonts:
-    - family: Arial
+    - family: Roboto
       fonts:
-        - asset: assets/fonts/Arial.ttf
-        - asset: assets/fonts/Arial_Bold.ttf
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Arial_Italic.ttf
+        - asset: assets/fonts/Roboto-Italic.ttf
           style: italic
-        - asset: assets/fonts/Arial_Bold_Italic.ttf
+        - asset: assets/fonts/Roboto-BoldItalic.ttf
           weight: 700
           style: italic
 

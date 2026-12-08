@@ -1,0 +1,7 @@
+First public release.
+
+• New application ID: mx.utng.puntodeventa.
+• Server address can now be changed from the login screen and is saved on the device.
+• Free Roboto font replaces the previous proprietary font.
+• Release builds compile even without a private keystore.
+• New app icon and store metadata.

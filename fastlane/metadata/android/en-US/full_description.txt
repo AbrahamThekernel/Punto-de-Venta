@@ -1,0 +1,15 @@
+Punto de Venta helps small shops keep inventory, sales and cash under control from a single app.
+
+What you can do:
+• Register products with price, stock and minimum stock.
+• Record sales and charge in cash, card, digital wallet or bank transfer.
+• Calculate change automatically and discount stock after each sale.
+• Run the cash register: opening float, payments and end-of-shift close.
+• Manage suppliers and purchase orders.
+• Check sales reports by period.
+
+The app works with the free server included in the project (Node.js + SQLite). It has no ads, no trackers and no third-party analytics. Your business data stays in the database you control.
+
+On first start, open the login screen, tap the server address and type the URL of your API (for example http://192.168.1.10:3000/api). The address is saved on the device.
+
+Ideal for grocery stores, stationery shops and convenience stores.

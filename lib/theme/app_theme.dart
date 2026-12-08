@@ -87,8 +87,8 @@ class AppTheme {
   static ThemeData get light {
     final base = ThemeData(
       useMaterial3: true,
-      // NUEVO: Arial se aplica como fuente general del tema claro.
-      fontFamily: 'Arial',
+      // NUEVO: Roboto se aplica como fuente general del tema claro.
+      fontFamily: 'Roboto',
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color.fromARGB(
@@ -160,7 +160,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppDesign.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontFamily: 'Arial',
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),
@@ -182,7 +182,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppDesign.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontFamily: 'Arial',
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),
@@ -216,8 +216,8 @@ class AppTheme {
   static ThemeData get dark {
     final base = ThemeData(
       useMaterial3: true,
-      // NUEVO: Arial se aplica como fuente general del tema oscuro.
-      fontFamily: 'Arial',
+      // NUEVO: Roboto se aplica como fuente general del tema oscuro.
+      fontFamily: 'Roboto',
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
         seedColor:
@@ -308,7 +308,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppDesign.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontFamily: 'Arial',
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),
@@ -323,7 +323,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppDesign.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontFamily: 'Arial',
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),

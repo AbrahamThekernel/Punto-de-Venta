@@ -1,0 +1,55 @@
+# Receta de F-Droid (borrador) — mx.utng.puntodeventa
+#
+# Este archivo NO se incluye en el APK: es una plantilla para enviar la app a
+# fdroiddata (https://gitlab.com/fdroid/fdroiddata). Copia el bloque inferior a
+# metadata/mx.utng.puntodeventa.yml y ajusta el commit y la versión de Flutter
+# al momento del envío. El MR se abre contra el repositorio de fdroiddata.
+#
+# Requisitos ya cumplidos en el proyecto:
+#   - Licencia GPL-3.0-or-later (LICENSE).
+#   - Sin dependencias ni recursos propietarios (Roboto es Apache 2.0).
+#   - El build release funciona sin keystore privado.
+#   - Sin anuncios, trackers ni servicios de Google Play.
+#   - El servidor Node/SQLite es software libre y está en el mismo repositorio.
+
+Categories:
+  - Office
+  - Money
+
+License: GPL-3.0-or-later
+
+AuthorName: Abraham (UTNG)
+WebSite: https://github.com/AbrahamThekernel/Punto-de-Venta
+SourceCode: https://github.com/AbrahamThekernel/Punto-de-Venta
+IssueTracker: https://github.com/AbrahamThekernel/Punto-de-Venta/issues
+Changelog: https://github.com/AbrahamThekernel/Punto-de-Venta/blob/master/CHANGELOG.md
+
+AutoName: Punto de Venta
+
+RepoType: git
+Repo: https://github.com/AbrahamThekernel/Punto-de-Venta.git
+
+Builds:
+  - versionName: 1.0.2
+    versionCode: 3
+    commit: v1.0.2
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.47.2
+    prebuild:
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get
+    build:
+      - $$flutter$$/bin/flutter build apk --release --no-pub
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.2
+CurrentVersionCode: 3
+
+# Notas para el revisor:
+#   - La app requiere el servidor incluido en server/ (Node.js 24 + node:sqlite).
+#     Para probarla: `cd server && npm start` y, en el login, tocar la dirección
+#     del servidor y escribir http://<IP>:3000/api.
+#   - No hay servicios externos obligatorios ni cuentas de terceros.
+#   - El APK de GitHub Releases usa una clave distinta; F-Droid firma con la suya.

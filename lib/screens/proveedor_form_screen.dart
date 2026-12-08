@@ -461,7 +461,7 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                                   vertical: 8,
                                 ),
                                 textStyle: const TextStyle(
-                                  fontFamily: 'Arial',
+                                  fontFamily: 'Roboto',
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                   letterSpacing: 1,

@@ -1,0 +1,1 @@
+Inventory, sales, payments and cash register for small shops.
