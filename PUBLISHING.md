@@ -1,29 +1,29 @@
 # Publicación — Punto de Venta 1.0.3+4
 
-Guía para distribuir la app por **GitHub Releases**, **GitHub Pages** y
+Guía para distribuir la app por **GitHub Releases**, **web en Cloudflare** y
 **F-Droid**, siguiendo el *Manual para publicar y distribuir gratis aplicaciones
 Flutter*. La app es GPL-3.0-or-later y no contiene servicios propietarios.
 
 - Paquete: `mx.utng.puntodeventa`
 - Versión: `1.0.3+4`
 - APK: `build/app/outputs/flutter-apk/app-release.apk` (no se versiona en git)
-- Servidor: `server/` (Node.js 24 + `node:sqlite`)
+- Servidor: `cloudflare/` (Workers + D1) y `server/` (Node.js 24 + `node:sqlite`)
 
 ## 1. Dónde vive la API
 
-La app no guarda datos localmente: siempre habla con la API de `server/`. Para que
-funcione en cualquier red sin encender una computadora, despliégala una vez en un
-servidor público con HTTPS. La receta lista para Oracle Cloud *Always Free* está
-en [`deploy/oracle/README.md`](deploy/oracle/README.md) (Docker + Caddy + volumen
-persistente).
+La app no guarda datos localmente: siempre habla con una API REST. La demo pública
+está en **Cloudflare Workers + D1** (gratis, sin tarjeta y siempre encendida):
 
-```bash
-# en la VM
-cd Punto-de-Venta/deploy/oracle
-cp .env.example .env      # DOMAIN y DEMO_PASSWORD
-docker compose up -d --build
-curl https://TU_DOMINIO/api/health
+- API: <https://punto-venta.punto-venta-api.workers.dev/api>
+- Guía y script: [`cloudflare/README.md`](cloudflare/README.md)
+
+```powershell
+cd cloudflare
+powershell -ExecutionPolicy Bypass -File .\desplegar.ps1
 ```
+
+La alternativa con una VM propia (Docker + Caddy + volumen persistente) sigue en
+[`deploy/oracle/README.md`](deploy/oracle/README.md).
 
 En la app, la dirección se cambia desde **Inicio de sesión → «SERVIDOR: …»**,
 donde también puedes probarla, y se guarda en el dispositivo. Al compilar se fija
@@ -108,15 +108,25 @@ El APK de GitHub Releases y el de F-Droid **no son intercambiables**: cada
 tienda firma con una clave distinta. Si publicas en ambas, documenta que hay que
 desinstalar una para instalar la otra.
 
-## 5. GitHub Pages
+## 5. Web publicada
 
-`.github/workflows/deploy-pages.yml` compila la web en cada push a `master` y la
-publica con `base-href` `/<nombre-del-repo>/`. En *Settings → Pages → Build and
-deployment → Source* elige **GitHub Actions** (si no, el paso *Setup Pages*
-falla con «Get Pages site failed»). Después configura en *Settings → Secrets and
-variables → Actions* la variable `API_URL` con la URL HTTPS de la API (por
-ejemplo `https://punto-venta.punto-venta-api.workers.dev/api`). Sin ella, la web usa la
-misma demo pública que el APK.
+La web está en <https://punto-venta-web.punto-venta-api.workers.dev/>, publicada
+como sitio estático de Cloudflare Workers. Para actualizarla:
+
+```bash
+flutter build web --release --base-href / \
+  --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api
+cd cloudflare
+npx wrangler deploy --config wrangler.web.jsonc
+```
+
+GitHub Pages queda como alternativa: `.github/workflows/deploy-pages.yml` compila
+la web en cada push a `master` y la publica con `base-href`
+`/<nombre-del-repo>/`. En *Settings → Pages → Build and deployment → Source*
+elige **GitHub Actions** (si no, el paso *Setup Pages* falla con «Get Pages site
+failed»). Solo el propietario del repositorio puede activarlo. Después configura
+en *Settings → Secrets and variables → Actions* la variable `API_URL` con la URL
+HTTPS de la API (`https://punto-venta.punto-venta-api.workers.dev/api`).
 
 ## 6. F-Droid
 

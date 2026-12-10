@@ -140,7 +140,9 @@ o compila con:
 flutter build apk --release --dart-define=API_URL=https://TU_DOMINIO/api
 ```
 
-En GitHub Pages, define la variable de repositorio `API_URL` con
+La web publicada está en Cloudflare
+(<https://punto-venta-web.punto-venta-api.workers.dev/>). Si usas GitHub Pages
+como alternativa, define la variable de repositorio `API_URL` con
 `https://TU_DOMINIO/api` (Settings → Secrets and variables → Actions → Variables).
 GitHub Pages sirve por HTTPS, así que la API también debe ser HTTPS.
 

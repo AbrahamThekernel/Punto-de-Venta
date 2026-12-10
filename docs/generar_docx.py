@@ -588,7 +588,7 @@ h3("Datos rápidos de la entrega")
 add_table(
     ["Tema", "Dato"],
     [["Modalidad", "Individual o en pareja, según la inscripción del grupo."],
-     ["Opción de distribución", "GitHub Releases (APK firmado) + GitHub Pages (web estática)."],
+     ["Opción de distribución", "GitHub Releases (APK firmado) + web estática publicada en Cloudflare."],
      ["Usuarios de prueba", "`admin/admin` · `super/super` · `user/user`"],
      ["Demo pública", "`demo` y `demo.caja`, con la contraseña definida en `DEMO_PASSWORD`"],
      ["Datos simulados", "`simulado.caja` · `simulado.admin` · `simulado.super` (contraseña `simulado123`)"],
@@ -609,8 +609,8 @@ add_table(
         ["**Compañero o compañera**", ""],
         ["**Aplicación**", "Punto de Venta — Sistema de Gestión de Inventario"],
         ["**Repositorio**", "https://github.com/AbrahamThekernel/Punto-de-Venta"],
-        ["**Ruta de distribución**", "GitHub Releases (APK) y GitHub Pages (Web). La demo pública corre en Cloudflare Workers + D1 con HTTPS."],
-        ["**Enlace de descarga o acceso**", "Repositorio y releases: https://github.com/AbrahamThekernel/Punto-de-Venta/releases · Web: https://abrahamthekernel.github.io/Punto-de-Venta/ (por publicar)"],
+        ["**Ruta de distribución**", "GitHub Releases (APK) y web en Cloudflare. La API pública corre en Cloudflare Workers + D1 con HTTPS."],
+        ["**Enlace de descarga o acceso**", "Repositorio y releases: https://github.com/AbrahamThekernel/Punto-de-Venta/releases · Web: https://punto-venta-web.punto-venta-api.workers.dev/"],
         ["**Fecha**", "10/12/2026"],
         ["**Versión distribuida**", "1.0.3+4 · ApplicationId `mx.utng.puntodeventa`"],
     ],
@@ -626,7 +626,7 @@ p("**Punto de Venta** es una aplicación Flutter para pequeños comercios que co
   "**ADMINISTRADOR** (inventario, ventas, proveedores, pagos y corte) y **SUPERUSUARIO** "
   "(todas las funciones, incluidos reportes y usuarios).")
 p("La versión distribuida es la **1.0.3+4**. Se entrega como APK firmado para Android y como "
-  "compilación web para GitHub Pages. El APK publicado apunta a la demo pública con HTTPS en "
+  "compilación web publicada en Cloudflare. El APK publicado apunta a la demo pública con HTTPS en "
   "`https://punto-venta.punto-venta-api.workers.dev/api`, así que permite iniciar sesión desde cualquier red "
   "sin encender la API; la interfaz evaluada con usuarios es la misma de la 1.0.2+3. Para "
   "desarrollo local se usa `http://localhost:3000/api` (escritorio) y "
@@ -637,7 +637,8 @@ add_table(
     [
         ["Interfaz", "Flutter 3.47.2 · Dart 3.13.2 · Material", "`lib/`, `pubspec.yaml`"],
         ["API REST", "Node.js 24 · módulo `node:sqlite`", "`server/src/index.js`"],
-        ["Base de datos", "SQLite en modo WAL", "`server/src/db.js` · `punto_venta.db` (no versionado)"],
+        ["Base de datos", "SQLite en modo WAL (local) y D1 (demo pública)", "`server/src/db.js` · `cloudflare/schema.sql`"],
+        ["Demo pública", "Cloudflare Workers + D1 · PBKDF2-SHA256", "`cloudflare/src/index.js` · `cloudflare/wrangler.jsonc`"],
         ["Autenticación y roles", "Usuarios, scrypt y permisos por rol", "`server/src/db.js` · `lib/data/usuarios.dart`"],
         ["Ticket", "PDF de 80 mm con `pdf` y `printing`", "`lib/services/ticket_printer.dart`"],
         ["Distribución", "APK firmado y Flutter Web", "`dist/` · `PUBLISHING.md`"],
@@ -679,8 +680,8 @@ add_table(
 )
 callout("**Coherencia con la versión real.** La ficha describe únicamente funciones implementadas "
         "en la versión 1.0.3+4. El APK publicado apunta a la demo pública con HTTPS "
-        "(`https://punto-venta.punto-venta-api.workers.dev/api`); la web de GitHub Pages necesita esa misma API "
-        "en un servicio aparte, porque Pages no proporciona base de datos. Las contraseñas y usuarios "
+        "(`https://punto-venta.punto-venta-api.workers.dev/api`); la web publicada necesita esa misma API "
+        "en un servicio aparte, porque un sitio estático no proporciona base de datos. Las contraseñas y usuarios "
         "que aparecen en las capturas son datos simulados de demostración.", "info", 8.8)
 
 h3("2.1 Texto sugerido para la tienda")
@@ -764,7 +765,7 @@ add_table(
         ["1", "Compilación exitosa", "Comandos y salida de análisis, pruebas y compilación.", "`docs/evidencias/compilacion.txt` · `flutter analyze` y `flutter test`", "Verificado"],
         ["2", "Paquete o sitio generado", "APK firmado y carpeta web compilada.", "`dist/punto_de_venta-1.0.3.apk` (55.8 MB) · `dist/web/`", "Verificado"],
         ["3", "Prueba de instalación o apertura", "Apertura en escritorio y emulador; capturas de pantallas reales.", "`docs/evidencias/capturas/` · `screenshots/`", "Verificado"],
-        ["4", "Enlace de distribución probado", "Repositorio y rutas de release/Pages; falta publicar el release y activar Pages.", "https://github.com/AbrahamThekernel/Punto-de-Venta/releases", "Pendiente de publicar"],
+        ["4", "Enlace de distribución probado", "Release v1.0.3 con APK, hash y PDF; web publicada en Cloudflare.", "https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.0.3 · https://punto-venta-web.punto-venta-api.workers.dev/", "Verificado"],
         ["5", "README del repositorio", "Instrucciones de API, app, usuarios de prueba, endpoints y publicación.", "`README.md` · `PUBLISHING.md`", "Verificado"],
         ["6", ".gitignore y revisión de seguridad", "Firma y base de datos fuera del control de versiones; sin secretos en el código.", "`android/.gitignore` · `.gitignore`", "Verificado"],
         ["7", "Ficha de distribución", "Título, descripciones, categoría, capturas y privacidad.", "Sección 2 de este documento", "Verificado"],
@@ -785,7 +786,7 @@ for line in [
     "flutter analyze  ->  No issues found! (ran in 12.2s)",
     "flutter test     ->  00:03 +1: All tests passed!",
     "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/punto_de_venta-1.0.3.apk",
-    "flutter build web --release --base-href /Punto-de-Venta/  ->  dist/web/",
+    "flutter build web --release --base-href / --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/web/",
     "",
     "APK firmado:",
     "  CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX",
@@ -796,9 +797,9 @@ for line in [
     run.font.name = "Consolas"
     run.font.size = Pt(8)
     run.font.color.rgb = RGBColor(0xE9, 0xF7, 0xFC)
-p("El APK y la web se generaron localmente. La publicación del release y la activación de GitHub "
-  "Pages quedan pendientes de confirmar con el enlace público; por eso la evidencia 4 no se marca "
-  "como verificada.", 8.4, color=GRAY)
+p("El APK y la web están publicados: el release v1.0.3 incluye el APK, su hash SHA-256 y los PDF de "
+  "evidencias, y la web está en Cloudflare. GitHub Pages queda como alternativa si el propietario "
+  "del repositorio activa Pages en la configuración.", 8.4, color=GRAY)
 
 # ---------------------------------------------------------------------------
 # 4. SEGURIDAD
@@ -1175,7 +1176,7 @@ p("Se añadieron textos de ayuda en **Corte de Caja** (“Fondo inicial + ventas
   "efectivo”), en **Pagos** (“Seleccione un medio y complete los datos para habilitar COBRAR”) y "
   "en **Nueva Venta** (“Agregue al menos un producto para continuar”). Los cambios se verificaron "
   "con `flutter analyze` y `flutter test`. También se dejó documentada la ruta de publicación y la "
-  "diferencia entre GitHub Pages (sitio estático) y la API (servidor aparte).")
+  "diferencia entre el sitio estático (la web) y la API (servidor aparte).")
 
 h3("9.3 ¿Qué harías antes de una publicación comercial?")
 for txt in [
@@ -1229,7 +1230,7 @@ add_table(
      ["`docs/evidencias/exito_por_tarea.png`", "Gráfica de éxito sin ayuda por tarea."],
      ["`docs/evidencias/promedio_criterios.png`", "Gráfica de promedios del cuestionario final."],
      ["`dist/punto_de_venta-1.0.3.apk`", "APK firmado para instalación directa en Android."],
-     ["`dist/web/`", "Compilación web para GitHub Pages (la API se sirve aparte)."],
+     ["`dist/web/`", "Compilación web publicada en Cloudflare (la API se sirve aparte)."],
      ["`README.md` y `PUBLISHING.md`", "Instrucciones de ejecución, API, usuarios de prueba y publicación."]],
     [6.2, 11.2], font=8.8, header_font=8.8,
 )
@@ -1254,9 +1255,9 @@ for line in [
     "# 3) APK firmado",
     "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api",
     "",
-    "# 4) Web para GitHub Pages",
-    "flutter build web --release --base-href /Punto-de-Venta/ \\",
-    "  --dart-define=API_URL=https://API_HTTPS/api",
+    "# 4) Web publicada en Cloudflare",
+    "flutter build web --release --base-href / \\",
+    "  --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api",
 ]:
     run = code2.add_run(("  " + line if line else "") + "\n")
     run.font.name = "Consolas"
@@ -1267,7 +1268,7 @@ h3("A.2 Criterios de la rúbrica y evidencia")
 add_table(
     ["Criterio (2 pts)", "Cómo se cubre en este documento"],
     [["Compilación y paquete funcional", "APK firmado y web compilada; `flutter analyze` y `flutter test` sin errores (sección 3)."],
-     ["Distribución en la opción elegida", "GitHub Releases y GitHub Pages documentados; el release y Pages quedan pendientes de publicar (sección 3)."],
+     ["Distribución en la opción elegida", "GitHub Releases y web publicados (release v1.0.3 y Cloudflare); GitHub Pages queda como alternativa (sección 3)."],
      ["Ficha de distribución", "Título, descripciones, categoría, capturas y privacidad (sección 2)."],
      ["Seguridad del repositorio", "Keystore y base de datos fuera de Git; capturas sin datos personales (sección 4)."],
      ["Pruebas con al menos 3 usuarios, mejora y reflexión", "Registro de 20 personas, hallazgos, mejora aplicada y reflexión (secciones 7–9)."]],

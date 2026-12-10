@@ -233,19 +233,26 @@ Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión.
 
 ## 7. Publicación
 
-- **GitHub Releases:** adjunta el APK firmado y las notas de `CHANGELOG.md`.
-  El APK no se versiona en git; se sube como activo del Release. Compílalo con
-  `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo instale no
-  tenga que configurar nada.
-- **GitHub Pages:** `.github/workflows/deploy-pages.yml` compila la web en cada
-  push a `master`. Activa *Settings → Pages → Source: GitHub Actions* y define la
-  variable `API_URL` con la URL HTTPS del servidor.
+- **GitHub Releases:** ya está publicado
+  <https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.0.3> con
+  el APK firmado, su SHA-256 y los PDF de evidencias. Para futuras versiones,
+  adjunta el APK y las notas de `CHANGELOG.md`; el APK no se versiona en git.
+  Compílalo con `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo
+  instale no tenga que configurar nada.
+- **Web:** publicada en <https://punto-venta-web.punto-venta-api.workers.dev/>
+  como sitio estático de Cloudflare Workers. Para republicarla:
+  `flutter build web --release --base-href / --dart-define=API_URL=…` y luego
+  `npx wrangler deploy --config wrangler.web.jsonc` desde `cloudflare/`.
+- **GitHub Pages (alternativa):** `.github/workflows/deploy-pages.yml` compila la
+  web en cada push a `master`, pero requiere que el propietario active
+  *Settings → Pages → Source: GitHub Actions* y defina la variable `API_URL`.
 - **F-Droid:** el proyecto está preparado para compilar sin keystore propio y sin
   contenido no libre. La receta de ejemplo y los metadatos están en
   `docs/fdroid/` y `fastlane/metadata/android/`; añade también `API_URL` en la
   receta para que la versión de F-Droid funcione al instalarse.
 
-Instrucciones detalladas en [PUBLISHING.md](PUBLISHING.md) y
+Instrucciones detalladas en [PUBLISHING.md](PUBLISHING.md),
+[cloudflare/README.md](cloudflare/README.md) y
 [deploy/oracle/README.md](deploy/oracle/README.md).
 
 ## Capturas
