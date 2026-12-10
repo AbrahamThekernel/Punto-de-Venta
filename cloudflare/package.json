@@ -1,0 +1,15 @@
+{
+  "name": "punto-venta-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create punto-venta-db",
+    "db:schema": "wrangler d1 execute punto-venta-db --remote --file=schema.sql",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  }
+}

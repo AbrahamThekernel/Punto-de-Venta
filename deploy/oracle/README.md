@@ -1,5 +1,11 @@
 # API pública de demostración en Oracle Cloud
 
+> **Nota:** la demo pública que usa el APK ya está publicada en **Cloudflare
+> Workers + D1** (`https://punto-venta.punto-venta-api.workers.dev/api`, ver
+> [`cloudflare/README.md`](../../cloudflare/README.md)). Esta guía de Oracle
+> queda como alternativa para quien prefiera su propia VM; no es necesaria para
+> usar la app.
+
 Esta guía deja la API encendida 24/7, con HTTPS y una base SQLite persistente,
 sin depender de tu computadora. Usa el *Always Free* de Oracle Cloud.
 
@@ -61,8 +67,9 @@ ssh -i ruta/a/tu-llave.key ubuntu@IP_PUBLICA
 
 ## 4. Configurar el dominio y la contraseña
 
-El APK publicado viene compilado con `https://punto-venta-utng.duckdns.org/api`,
-así que usa ese mismo subdominio para que funcione sin tocar nada en el teléfono.
+El APK publicado ya apunta a la demo de Cloudflare, así que si levantas esta VM
+usarás otra URL: elige tu subdominio y recompila el APK (o cambia el servidor
+desde la pantalla de inicio de sesión).
 
 1. Entra a [duckdns.org](https://www.duckdns.org) (puedes iniciar sesión con
    GitHub o Google), crea el subdominio `punto-venta-utng` y apunta `current ip`
@@ -117,8 +124,9 @@ La API queda en `https://TU_DOMINIO/api`.
 
 ## 6. Usar la app
 
-El APK de **GitHub Releases** ya viene compilado con
-`https://punto-venta-utng.duckdns.org/api`. Instálalo y entra con:
+El APK de **GitHub Releases** ya viene compilado con la demo de Cloudflare
+(`https://punto-venta.punto-venta-api.workers.dev/api`), así que no necesita esta
+VM. Instálalo y entra con:
 
 | Usuario | Contraseña | Rol |
 | --- | --- | --- |

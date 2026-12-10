@@ -1,0 +1,1410 @@
+// API del punto de venta para Cloudflare Workers + D1 (demo pública).
+//
+// Es el mismo contrato que server/src/index.js, pero con consultas asíncronas
+// (D1) y contraseñas con PBKDF2 (Web Crypto). Pensado para la demo pública:
+// DEMO_MODE=true crea las cuentas demo y demo.caja y bloquea la administración
+// de usuarios.
+
+const MAX_BODY_BYTES = 1_000_000;
+const LOGIN_WINDOW_MS = 60_000;
+const LOGIN_MAX_INTENTOS = 20;
+const PBKDF2_ITERACIONES = 2_000;
+const OFFSET_HORAS = -6; // America/Mexico_City (sin horario de verano)
+const OFFSET_SQL = `${OFFSET_HORAS} hours`;
+
+/** Esquema completo. Se ejecuta con CREATE IF NOT EXISTS al primer uso. */
+const ESQUEMA = `
+CREATE TABLE IF NOT EXISTS Usuario (
+  ID_Usuario INTEGER PRIMARY KEY AUTOINCREMENT,
+  Nombre_Usuario TEXT NOT NULL UNIQUE,
+  Contrasena TEXT NOT NULL,
+  Nombre_Completo TEXT NOT NULL,
+  Rol TEXT NOT NULL DEFAULT 'USUARIO'
+);
+
+CREATE TABLE IF NOT EXISTS Metodo_Pago (
+  ID_Metodo_Pago INTEGER PRIMARY KEY AUTOINCREMENT,
+  Nombre TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS Proveedor (
+  ID_Proveedor INTEGER PRIMARY KEY AUTOINCREMENT,
+  Nombre TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS Producto (
+  ID_Producto INTEGER PRIMARY KEY AUTOINCREMENT,
+  ID_Proveedor INTEGER,
+  Nombre TEXT NOT NULL UNIQUE,
+  Descripcion TEXT NOT NULL DEFAULT '',
+  Precio_Venta REAL NOT NULL DEFAULT 0,
+  Existencia INTEGER NOT NULL DEFAULT 0,
+  Stock_Minimo INTEGER NOT NULL DEFAULT 0,
+  Stock_Maximo INTEGER NOT NULL DEFAULT 50,
+  Activo INTEGER NOT NULL DEFAULT 1,
+  Eliminado INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (ID_Proveedor) REFERENCES Proveedor(ID_Proveedor)
+);
+
+CREATE TABLE IF NOT EXISTS Corte_Caja (
+  ID_Corte INTEGER PRIMARY KEY AUTOINCREMENT,
+  ID_Usuario INTEGER NOT NULL,
+  Fecha TEXT NOT NULL,
+  Fecha_Hora_Apertura TEXT NOT NULL,
+  Fecha_Hora_Cierre TEXT,
+  Fondo_Inicial REAL NOT NULL DEFAULT 0,
+  Total_Ventas REAL NOT NULL DEFAULT 0,
+  Total_Surtidos REAL NOT NULL DEFAULT 0,
+  Saldo REAL NOT NULL DEFAULT 0,
+  Efectivo_Contado REAL,
+  Estado TEXT NOT NULL DEFAULT 'ABIERTO',
+  FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario)
+);
+
+CREATE TABLE IF NOT EXISTS Venta (
+  ID_Venta INTEGER PRIMARY KEY AUTOINCREMENT,
+  Fecha_Hora TEXT NOT NULL,
+  Total REAL NOT NULL,
+  ID_Metodo_Pago INTEGER NOT NULL,
+  ID_Usuario INTEGER NOT NULL,
+  ID_Corte INTEGER,
+  Concepto TEXT NOT NULL DEFAULT 'VENTA',
+  FOREIGN KEY (ID_Metodo_Pago) REFERENCES Metodo_Pago(ID_Metodo_Pago),
+  FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario),
+  FOREIGN KEY (ID_Corte) REFERENCES Corte_Caja(ID_Corte)
+);
+
+CREATE TABLE IF NOT EXISTS Detalle_Venta (
+  ID_Venta INTEGER NOT NULL,
+  ID_Producto INTEGER NOT NULL,
+  Cantidad INTEGER NOT NULL,
+  Precio_Unitario REAL NOT NULL,
+  PRIMARY KEY (ID_Venta, ID_Producto),
+  FOREIGN KEY (ID_Venta) REFERENCES Venta(ID_Venta) ON DELETE CASCADE,
+  FOREIGN KEY (ID_Producto) REFERENCES Producto(ID_Producto)
+);
+
+CREATE TABLE IF NOT EXISTS Surtido (
+  ID_Surtido INTEGER PRIMARY KEY AUTOINCREMENT,
+  ID_Proveedor INTEGER NOT NULL,
+  ID_Usuario INTEGER NOT NULL,
+  ID_Metodo_Pago INTEGER NOT NULL,
+  Fecha_Hora TEXT NOT NULL,
+  Total REAL NOT NULL,
+  FOREIGN KEY (ID_Proveedor) REFERENCES Proveedor(ID_Proveedor),
+  FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario),
+  FOREIGN KEY (ID_Metodo_Pago) REFERENCES Metodo_Pago(ID_Metodo_Pago)
+);
+
+CREATE TABLE IF NOT EXISTS Detalle_Surtido (
+  ID_Surtido INTEGER NOT NULL,
+  ID_Producto INTEGER NOT NULL,
+  Cantidad INTEGER NOT NULL,
+  Costo_Unitario REAL NOT NULL,
+  PRIMARY KEY (ID_Surtido, ID_Producto),
+  FOREIGN KEY (ID_Surtido) REFERENCES Surtido(ID_Surtido) ON DELETE CASCADE,
+  FOREIGN KEY (ID_Producto) REFERENCES Producto(ID_Producto)
+);
+
+CREATE TABLE IF NOT EXISTS Baja_Producto (
+  ID_Baja INTEGER PRIMARY KEY AUTOINCREMENT,
+  ID_Producto INTEGER NOT NULL,
+  ID_Usuario INTEGER NOT NULL,
+  Fecha_Hora TEXT NOT NULL,
+  Cantidad INTEGER NOT NULL,
+  Tipo_Baja TEXT NOT NULL,
+  FOREIGN KEY (ID_Producto) REFERENCES Producto(ID_Producto),
+  FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario)
+);
+
+CREATE TABLE IF NOT EXISTS Login_Intento (
+  IP TEXT PRIMARY KEY,
+  Inicio INTEGER NOT NULL,
+  Total INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_venta_fecha ON Venta(Fecha_Hora);
+CREATE INDEX IF NOT EXISTS idx_venta_corte ON Venta(ID_Corte);
+CREATE INDEX IF NOT EXISTS idx_surtido_fecha ON Surtido(Fecha_Hora);
+CREATE INDEX IF NOT EXISTS idx_baja_producto ON Baja_Producto(ID_Producto);
+`;
+
+const METODOS = ['EFECTIVO', 'TARJETA', 'CARTERA DIGITAL', 'TRANSFERENCIA'];
+
+const PROVEEDORES_SEMILLA = [
+  'MARLBORO',
+  'BONAFONT',
+  'COCA COLA',
+  'GALLO',
+  'SKWINKLES',
+  'BIMBO',
+];
+
+const PRODUCTOS_SEMILLA = [
+  {
+    nombre: 'CIGARROS MARLBORO CLAVO',
+    proveedor: 'MARLBORO',
+    cantidad: 5,
+    stockMinimo: 5,
+    stockMaximo: 40,
+    descripcion: 'Cajetilla de cigarros sabor clavo.',
+    precio: 75,
+  },
+  {
+    nombre: 'AGUA PURIFICADA 1L',
+    proveedor: 'BONAFONT',
+    cantidad: 24,
+    stockMinimo: 10,
+    stockMaximo: 48,
+    descripcion: 'Botella de agua purificada de 1 litro.',
+    precio: 15,
+  },
+  {
+    nombre: 'REFRESCO COCA COLA 600ML',
+    proveedor: 'COCA COLA',
+    cantidad: 18,
+    stockMinimo: 8,
+    stockMaximo: 36,
+    descripcion: 'Refresco de cola de 600 ml.',
+    precio: 20,
+  },
+  {
+    nombre: 'GALLO FRIJOLES',
+    proveedor: 'GALLO',
+    cantidad: 12,
+    stockMinimo: 6,
+    stockMaximo: 24,
+    descripcion: 'Frijoles refritos en bolsa.',
+    precio: 25,
+  },
+  {
+    nombre: 'GOMITAS SKWINKLES',
+    proveedor: 'SKWINKLES',
+    cantidad: 30,
+    stockMinimo: 10,
+    stockMaximo: 60,
+    descripcion: 'Gomitas sabor sandía.',
+    precio: 18,
+  },
+  {
+    nombre: 'PAN BLANCO GRANDE',
+    proveedor: 'BIMBO',
+    cantidad: 8,
+    stockMinimo: 5,
+    stockMaximo: 30,
+    descripcion: 'Pan blanco de caja grande.',
+    precio: 45,
+  },
+];
+
+const USUARIOS_SIMULADOS = [
+  {
+    usuario: 'simulado.caja',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Cajera Simulada (datos de ejemplo)',
+    rol: 'USUARIO',
+  },
+  {
+    usuario: 'simulado.admin',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Administradora Simulada (datos de ejemplo)',
+    rol: 'ADMINISTRADOR',
+  },
+  {
+    usuario: 'simulado.super',
+    contrasena: 'simulado123',
+    nombreCompleto: 'Superusuario Simulado (datos de ejemplo)',
+    rol: 'SUPERUSUARIO',
+  },
+];
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function json(status, data) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+function esDemo(env) {
+  const valor = String(env.DEMO_MODE ?? 'true').toLowerCase();
+  return !['0', 'false', 'no'].includes(valor);
+}
+
+// ---------------------------------------------------------------------------
+// Utilidades de texto y fechas
+// ---------------------------------------------------------------------------
+
+function normalizar(texto) {
+  return String(texto || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+
+function fechaLocal(date = new Date()) {
+  const d = new Date(date.getTime() + OFFSET_HORAS * 3600 * 1000);
+  const mes = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dia = String(d.getUTCDate()).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${mes}-${dia}`;
+}
+
+function formatFecha(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso || '');
+  const d = new Date(date.getTime() + OFFSET_HORAS * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} - ${pad(
+    d.getUTCHours(),
+  )}:${pad(d.getUTCMinutes())} HRS`;
+}
+
+function requireString(value, field, max = 200) {
+  const text = String(value || '').trim();
+  if (!text) throw new HttpError(400, `El campo "${field}" es obligatorio`);
+  if (text.length > max) throw new HttpError(400, `El campo "${field}" excede ${max} caracteres`);
+  return text;
+}
+
+function requireNumber(value, field) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new HttpError(400, `El campo "${field}" debe ser numérico`);
+  return number;
+}
+
+function requireInt(value, field, min = 0) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min) {
+    throw new HttpError(400, `El campo "${field}" debe ser un entero mayor o igual a ${min}`);
+  }
+  return number;
+}
+
+async function readJson(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) {
+    throw new HttpError(413, 'La petición es demasiado grande');
+  }
+  if (!raw.trim()) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, 'El cuerpo de la petición no es JSON válido');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Consultas D1
+// ---------------------------------------------------------------------------
+
+async function uno(env, sql, ...params) {
+  return env.DB.prepare(sql)
+    .bind(...params)
+    .first();
+}
+
+async function varios(env, sql, ...params) {
+  const resultado = await env.DB.prepare(sql)
+    .bind(...params)
+    .all();
+  return resultado.results || [];
+}
+
+async function ejecutar(env, sql, ...params) {
+  return env.DB.prepare(sql)
+    .bind(...params)
+    .run();
+}
+
+// ---------------------------------------------------------------------------
+// Contraseñas (PBKDF2-SHA256, Web Crypto)
+// ---------------------------------------------------------------------------
+
+const encoder = new TextEncoder();
+
+function aBase64(bytes) {
+  let binario = '';
+  for (const byte of bytes) binario += String.fromCharCode(byte);
+  return btoa(binario);
+}
+
+function deBase64(texto) {
+  return Uint8Array.from(atob(texto), (c) => c.charCodeAt(0));
+}
+
+async function derivar(password, salt, iteraciones) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: iteraciones, hash: 'SHA-256' },
+    key,
+    256,
+  );
+  return new Uint8Array(bits);
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derivar(password, salt, PBKDF2_ITERACIONES);
+  return `pbkdf2$${PBKDF2_ITERACIONES}$${aBase64(salt)}$${aBase64(hash)}`;
+}
+
+async function verifyPassword(password, stored) {
+  const partes = String(stored || '').split('$');
+  if (partes.length !== 4 || partes[0] !== 'pbkdf2') return false;
+  const iteraciones = Number(partes[1]);
+  if (!Number.isInteger(iteraciones) || iteraciones < 1) return false;
+  const salt = deBase64(partes[2]);
+  const esperado = deBase64(partes[3]);
+  const calculado = await derivar(password, salt, iteraciones);
+  if (calculado.length !== esperado.length) return false;
+  let diferencia = 0;
+  for (let i = 0; i < calculado.length; i += 1) {
+    diferencia |= calculado[i] ^ esperado[i];
+  }
+  return diferencia === 0;
+}
+
+// ---------------------------------------------------------------------------
+// Inicialización y datos de ejemplo
+// ---------------------------------------------------------------------------
+
+let listo = null;
+
+function ensureReady(env) {
+  if (!listo) {
+    listo = inicializar(env).catch((error) => {
+      listo = null;
+      throw error;
+    });
+  }
+  return listo;
+}
+
+async function upsertUsuario(env, usuario, contrasena, nombreCompleto, rol) {
+  await ejecutar(
+    env,
+    `INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(Nombre_Usuario) DO UPDATE SET Contrasena = excluded.Contrasena`,
+    usuario,
+    contrasena,
+    nombreCompleto,
+    rol,
+  );
+}
+
+async function inicializar(env) {
+  // D1.exec() parte el texto por saltos de línea, así que enviamos cada
+  // sentencia por separado (todas caben sin punto y coma dentro de literales).
+  const sentenciasEsquema = ESQUEMA.split(';')
+    .map((sentencia) => sentencia.trim())
+    .filter(Boolean)
+    .map((sentencia) => env.DB.prepare(sentencia));
+  await env.DB.batch(sentenciasEsquema);
+
+  const demo = esDemo(env);
+  const demoPassword = env.DEMO_PASSWORD || 'demo123';
+  const { total } = await uno(env, 'SELECT COUNT(*) AS total FROM Usuario');
+
+  if (total === 0) {
+    if (demo) {
+      await upsertUsuario(
+        env,
+        'demo',
+        await hashPassword(demoPassword),
+        'Cuenta de demostración',
+        'ADMINISTRADOR',
+      );
+      await upsertUsuario(
+        env,
+        'demo.caja',
+        await hashPassword(demoPassword),
+        'Caja de demostración',
+        'USUARIO',
+      );
+    } else {
+      await upsertUsuario(env, 'admin', await hashPassword('admin'), 'Administrador del sistema', 'ADMINISTRADOR');
+      await upsertUsuario(env, 'super', await hashPassword('super'), 'Superusuario del sistema', 'SUPERUSUARIO');
+      await upsertUsuario(env, 'user', await hashPassword('user'), 'Usuario de mostrador', 'USUARIO');
+    }
+  }
+
+  if (!demo) {
+    for (const u of USUARIOS_SIMULADOS) {
+      await ejecutar(
+        env,
+        'INSERT OR IGNORE INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol) VALUES (?, ?, ?, ?)',
+        u.usuario,
+        await hashPassword(u.contrasena),
+        u.nombreCompleto,
+        u.rol,
+      );
+    }
+  } else if (total > 0) {
+    // Volumen creado antes en modo normal: invalida las cuentas conocidas.
+    await ejecutar(
+      env,
+      `UPDATE Usuario SET Contrasena = ?
+       WHERE Nombre_Usuario IN ('admin', 'super', 'user', 'simulado.caja', 'simulado.admin', 'simulado.super')`,
+      await hashPassword(crypto.randomUUID()),
+    );
+    await upsertUsuario(
+      env,
+      'demo',
+      await hashPassword(demoPassword),
+      'Cuenta de demostración',
+      'ADMINISTRADOR',
+    );
+    await upsertUsuario(
+      env,
+      'demo.caja',
+      await hashPassword(demoPassword),
+      'Caja de demostración',
+      'USUARIO',
+    );
+  }
+
+  const metodos = await uno(env, 'SELECT COUNT(*) AS total FROM Metodo_Pago');
+  if (metodos.total === 0) {
+    await env.DB.batch(METODOS.map((nombre) => env.DB.prepare('INSERT OR IGNORE INTO Metodo_Pago (Nombre) VALUES (?)').bind(nombre)));
+  }
+
+  const proveedores = await uno(env, 'SELECT COUNT(*) AS total FROM Proveedor');
+  if (proveedores.total === 0) {
+    await env.DB.batch(
+      PROVEEDORES_SEMILLA.map((nombre) =>
+        env.DB.prepare('INSERT OR IGNORE INTO Proveedor (Nombre) VALUES (?)').bind(nombre),
+      ),
+    );
+  }
+
+  const productos = await uno(env, 'SELECT COUNT(*) AS total FROM Producto');
+  if (productos.total === 0) {
+    const filas = await varios(env, 'SELECT ID_Proveedor, Nombre FROM Proveedor');
+    const porNombre = new Map(filas.map((fila) => [fila.Nombre, fila.ID_Proveedor]));
+    await env.DB.batch(
+      PRODUCTOS_SEMILLA.map((producto) =>
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO Producto
+             (ID_Proveedor, Nombre, Descripcion, Precio_Venta, Existencia, Stock_Minimo, Stock_Maximo, Activo)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        ).bind(
+          porNombre.get(producto.proveedor) ?? null,
+          producto.nombre,
+          producto.descripcion,
+          producto.precio,
+          producto.cantidad,
+          producto.stockMinimo,
+          producto.stockMaximo,
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lógica de negocio
+// ---------------------------------------------------------------------------
+
+async function getMetodoNombre(env, id) {
+  const row = await uno(env, 'SELECT Nombre FROM Metodo_Pago WHERE ID_Metodo_Pago = ?', id);
+  return row ? row.Nombre : 'EFECTIVO';
+}
+
+async function getMetodoId(env, nombre) {
+  const buscado = normalizar(nombre || 'EFECTIVO');
+  const row = await uno(env, 'SELECT ID_Metodo_Pago FROM Metodo_Pago WHERE Nombre = ?', buscado);
+  if (row) return row.ID_Metodo_Pago;
+  const efectivo = await uno(env, 'SELECT ID_Metodo_Pago FROM Metodo_Pago WHERE Nombre = ?', 'EFECTIVO');
+  return efectivo ? efectivo.ID_Metodo_Pago : 1;
+}
+
+function mapUsuario(row) {
+  return {
+    id: row.ID_Usuario,
+    usuario: row.Nombre_Usuario,
+    nombreCompleto: row.Nombre_Completo,
+    rol: row.Rol,
+  };
+}
+
+async function requireSuperusuario(env, solicitanteId) {
+  if (esDemo(env)) {
+    throw new HttpError(403, 'La administración de usuarios no está disponible en la demo pública');
+  }
+  const solicitante = await uno(env, 'SELECT * FROM Usuario WHERE ID_Usuario = ?', solicitanteId);
+  if (!solicitante) throw new HttpError(401, 'Usuario solicitante no existe');
+  if (solicitante.Rol !== 'SUPERUSUARIO') {
+    throw new HttpError(403, 'Solo el superusuario puede administrar usuarios');
+  }
+  return solicitante;
+}
+
+const PRODUCTO_SELECT = `
+  SELECT p.*, pr.Nombre AS Proveedor_Nombre
+  FROM Producto p
+  LEFT JOIN Proveedor pr ON pr.ID_Proveedor = p.ID_Proveedor
+`;
+
+function mapProducto(row) {
+  return {
+    id: row.ID_Producto,
+    proveedorId: row.ID_Proveedor,
+    nombre: row.Nombre,
+    marca: row.Proveedor_Nombre || 'SIN MARCA',
+    descripcion: row.Descripcion || '',
+    precio: Number(row.Precio_Venta || 0),
+    cantidad: Number(row.Existencia || 0),
+    stockMinimo: Number(row.Stock_Minimo || 0),
+    stockMaximo: Number(row.Stock_Maximo || 0),
+    activo: Boolean(row.Activo),
+  };
+}
+
+async function listProductos(env) {
+  const filas = await varios(env, `${PRODUCTO_SELECT} WHERE p.Eliminado = 0 ORDER BY p.Nombre`);
+  return filas.map(mapProducto);
+}
+
+async function getProducto(env, id) {
+  const row = await uno(env, `${PRODUCTO_SELECT} WHERE p.ID_Producto = ? AND p.Eliminado = 0`, id);
+  if (!row) throw new HttpError(404, 'Producto no encontrado');
+  return mapProducto(row);
+}
+
+async function mapVenta(env, row) {
+  const detalles = await varios(
+    env,
+    `SELECT dv.*, p.Nombre AS Producto_Nombre
+     FROM Detalle_Venta dv
+     JOIN Producto p ON p.ID_Producto = dv.ID_Producto
+     WHERE dv.ID_Venta = ?
+     ORDER BY p.Nombre`,
+    row.ID_Venta,
+  );
+  const metodo = row.Metodo_Nombre || (await getMetodoNombre(env, row.ID_Metodo_Pago));
+  return {
+    id: row.ID_Venta,
+    folio: row.ID_Venta,
+    fecha: row.Fecha_Hora,
+    medioPago: metodo,
+    total: Number(row.Total || 0),
+    lineas: detalles.map((detalle) => ({
+      productoId: detalle.ID_Producto,
+      producto: detalle.Producto_Nombre,
+      cantidad: detalle.Cantidad,
+      precioUnitario: Number(detalle.Precio_Unitario || 0),
+    })),
+  };
+}
+
+async function mapSurtido(env, row) {
+  const detalles = await varios(
+    env,
+    `SELECT ds.*, p.Nombre AS Producto_Nombre
+     FROM Detalle_Surtido ds
+     JOIN Producto p ON p.ID_Producto = ds.ID_Producto
+     WHERE ds.ID_Surtido = ?
+     ORDER BY p.Nombre`,
+    row.ID_Surtido,
+  );
+  const lineas = detalles.map((detalle) => ({
+    productoId: detalle.ID_Producto,
+    producto: detalle.Producto_Nombre,
+    cantidad: detalle.Cantidad,
+    costoUnitario: Number(detalle.Costo_Unitario || 0),
+  }));
+  return {
+    id: row.ID_Surtido,
+    proveedorId: row.ID_Proveedor,
+    nombre: row.Proveedor_Nombre,
+    fecha: formatFecha(row.Fecha_Hora),
+    fechaIso: row.Fecha_Hora,
+    productos: lineas.map((linea) => linea.producto).join('\n'),
+    total: Number(row.Total || 0),
+    lineas,
+  };
+}
+
+async function computeCorteTotales(env, corteId) {
+  const totales = {};
+  for (const metodo of await varios(env, 'SELECT Nombre FROM Metodo_Pago ORDER BY ID_Metodo_Pago')) {
+    totales[metodo.Nombre] = 0;
+  }
+  const filas = await varios(
+    env,
+    `SELECT ID_Metodo_Pago, COUNT(*) AS num, COALESCE(SUM(Total), 0) AS total
+     FROM Venta
+     WHERE ID_Corte = ?
+     GROUP BY ID_Metodo_Pago`,
+    corteId,
+  );
+  let numPagos = 0;
+  let totalVentas = 0;
+  for (const fila of filas) {
+    totales[await getMetodoNombre(env, fila.ID_Metodo_Pago)] = Number(fila.total || 0);
+    numPagos += fila.num;
+    totalVentas += Number(fila.total || 0);
+  }
+  return { totales, numPagos, totalVentas };
+}
+
+async function mapCorte(env, row) {
+  const { totales, numPagos, totalVentas } = await computeCorteTotales(env, row.ID_Corte);
+  const limite = row.Fecha_Hora_Cierre || new Date().toISOString();
+  const surtidos = await uno(
+    env,
+    `SELECT COALESCE(SUM(Total), 0) AS total
+     FROM Surtido
+     WHERE Fecha_Hora >= ? AND Fecha_Hora <= ?`,
+    row.Fecha_Hora_Apertura,
+    limite,
+  );
+  const totalSurtidos = Number(surtidos?.total || 0);
+  return {
+    id: row.ID_Corte,
+    apertura: row.Fecha_Hora_Apertura,
+    cierre: row.Fecha_Hora_Cierre,
+    fondoInicial: Number(row.Fondo_Inicial || 0),
+    totalesPorMedio: totales,
+    numPagos,
+    totalVentas,
+    totalSurtidos,
+    saldo: totalVentas - totalSurtidos,
+    efectivoEsperado: Number(row.Fondo_Inicial || 0) + Number(totales.EFECTIVO || 0),
+    efectivoContado:
+      row.Efectivo_Contado === null || row.Efectivo_Contado === undefined
+        ? null
+        : Number(row.Efectivo_Contado),
+  };
+}
+
+async function getOpenCorte(env) {
+  return uno(env, "SELECT * FROM Corte_Caja WHERE Estado = 'ABIERTO' ORDER BY ID_Corte DESC LIMIT 1");
+}
+
+async function getOrCreateOpenCorte(env, usuarioId = 1) {
+  let corte = await getOpenCorte(env);
+  if (!corte) {
+    const ahora = new Date().toISOString();
+    const info = await ejecutar(
+      env,
+      `INSERT INTO Corte_Caja
+         (ID_Usuario, Fecha, Fecha_Hora_Apertura, Fondo_Inicial, Estado)
+       VALUES (?, ?, ?, 500, 'ABIERTO')`,
+      usuarioId,
+      fechaLocal(),
+      ahora,
+    );
+    corte = await uno(env, 'SELECT * FROM Corte_Caja WHERE ID_Corte = ?', info.meta.last_row_id);
+  }
+  return corte;
+}
+
+async function getCaja(env, usuarioId = 1) {
+  const corte = await getOrCreateOpenCorte(env, usuarioId);
+  const ventas = await varios(
+    env,
+    `SELECT v.*, m.Nombre AS Metodo_Nombre
+     FROM Venta v
+     LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+     WHERE v.ID_Corte = ?
+     ORDER BY v.Fecha_Hora ASC`,
+    corte.ID_Corte,
+  );
+  const pagos = ventas.map((venta) => ({
+    id: venta.ID_Venta,
+    folio: venta.ID_Venta,
+    fecha: venta.Fecha_Hora,
+    medio: venta.Metodo_Nombre || 'EFECTIVO',
+    total: Number(venta.Total || 0),
+    recibido: null,
+    referencia: null,
+    esCredito: false,
+  }));
+  const { totales, numPagos, totalVentas } = await computeCorteTotales(env, corte.ID_Corte);
+  const surtidos = await uno(
+    env,
+    'SELECT COALESCE(SUM(Total), 0) AS total FROM Surtido WHERE Fecha_Hora >= ?',
+    corte.Fecha_Hora_Apertura,
+  );
+  const totalSurtidos = Number(surtidos?.total || 0);
+  const ultimoCorte = await uno(
+    env,
+    "SELECT * FROM Corte_Caja WHERE Estado = 'CERRADO' ORDER BY ID_Corte DESC LIMIT 1",
+  );
+  return {
+    id: corte.ID_Corte,
+    fondoInicial: Number(corte.Fondo_Inicial || 0),
+    apertura: corte.Fecha_Hora_Apertura,
+    pagos,
+    totalesPorMedio: totales,
+    numPagos,
+    totalVentas,
+    totalSurtidos,
+    saldo: totalVentas - totalSurtidos,
+    efectivoEsperado: Number(corte.Fondo_Inicial || 0) + Number(totales.EFECTIVO || 0),
+    ultimoCorte: ultimoCorte ? await mapCorte(env, ultimoCorte) : null,
+  };
+}
+
+async function buscarOCrearProveedor(env, nombre) {
+  const limpio = normalizar(nombre);
+  if (!limpio) return null;
+  let row = await uno(env, 'SELECT * FROM Proveedor WHERE Nombre = ?', limpio);
+  if (!row) {
+    const info = await ejecutar(env, 'INSERT INTO Proveedor (Nombre) VALUES (?)', limpio);
+    row = await uno(env, 'SELECT * FROM Proveedor WHERE ID_Proveedor = ?', info.meta.last_row_id);
+  }
+  return row;
+}
+
+async function limitarLogin(env, request) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'desconocida';
+  const ahora = Date.now();
+  const registro = await uno(env, 'SELECT Inicio, Total FROM Login_Intento WHERE IP = ?', ip);
+  if (!registro || ahora - registro.Inicio > LOGIN_WINDOW_MS) {
+    await ejecutar(
+      env,
+      `INSERT INTO Login_Intento (IP, Inicio, Total) VALUES (?, ?, 1)
+       ON CONFLICT(IP) DO UPDATE SET Inicio = excluded.Inicio, Total = 1`,
+      ip,
+      ahora,
+    );
+    return;
+  }
+  if (registro.Total + 1 > LOGIN_MAX_INTENTOS) {
+    throw new HttpError(429, 'Demasiados intentos de acceso. Espera un minuto.');
+  }
+  await ejecutar(env, 'UPDATE Login_Intento SET Total = Total + 1 WHERE IP = ?', ip);
+}
+
+// ---------------------------------------------------------------------------
+// Rutas
+// ---------------------------------------------------------------------------
+
+async function manejar(request, env) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method || 'GET';
+
+  await ensureReady(env);
+
+  if (method === 'GET' && path === '/api/health') {
+    return json(200, {
+      ok: true,
+      servicio: 'punto-de-venta-api',
+      demo: esDemo(env),
+      fecha: new Date().toISOString(),
+    });
+  }
+
+  // Autenticación
+  if (method === 'POST' && path === '/api/auth/login') {
+    await limitarLogin(env, request);
+    const body = await readJson(request);
+    const usuario = requireString(body.usuario, 'usuario', 30);
+    const contrasena = String(body.contrasena || '');
+    const row = await uno(env, 'SELECT * FROM Usuario WHERE Nombre_Usuario = ?', usuario);
+    if (!row || !(await verifyPassword(contrasena, row.Contrasena))) {
+      throw new HttpError(401, 'Usuario o contraseña incorrectos');
+    }
+    return json(200, mapUsuario(row));
+  }
+
+  // Usuarios (solo superusuario)
+  if (method === 'GET' && path === '/api/usuarios') {
+    const solicitanteId = requireInt(
+      url.searchParams.get('solicitanteId') ?? url.searchParams.get('usuarioId'),
+      'solicitanteId',
+      1,
+    );
+    await requireSuperusuario(env, solicitanteId);
+    const usuarios = await varios(env, 'SELECT * FROM Usuario ORDER BY Nombre_Usuario');
+    return json(200, usuarios.map(mapUsuario));
+  }
+
+  if (method === 'POST' && path === '/api/usuarios') {
+    const body = await readJson(request);
+    const solicitanteId = requireInt(body.solicitanteId ?? body.usuarioId, 'solicitanteId', 1);
+    await requireSuperusuario(env, solicitanteId);
+
+    const usuario = requireString(body.usuario, 'usuario', 30);
+    const contrasena = requireString(body.contrasena, 'contrasena', 100);
+    const nombreCompleto = requireString(body.nombreCompleto, 'nombreCompleto', 100);
+    const rol = normalizar(requireString(body.rol ?? 'USUARIO', 'rol', 30));
+    const rolesValidos = ['ADMINISTRADOR', 'SUPERUSUARIO', 'USUARIO'];
+    if (!rolesValidos.includes(rol)) {
+      throw new HttpError(400, 'Rol inválido. Usa ADMINISTRADOR, SUPERUSUARIO o USUARIO');
+    }
+
+    const existente = await uno(env, 'SELECT ID_Usuario FROM Usuario WHERE Nombre_Usuario = ?', usuario);
+    if (existente) throw new HttpError(409, 'Ya existe un usuario con ese nombre');
+
+    const info = await ejecutar(
+      env,
+      `INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol)
+       VALUES (?, ?, ?, ?)`,
+      usuario,
+      await hashPassword(contrasena),
+      nombreCompleto,
+      rol,
+    );
+    const row = await uno(env, 'SELECT * FROM Usuario WHERE ID_Usuario = ?', info.meta.last_row_id);
+    return json(201, mapUsuario(row));
+  }
+
+  // Productos
+  if (method === 'GET' && path === '/api/productos') {
+    return json(200, await listProductos(env));
+  }
+
+  if (method === 'POST' && path === '/api/productos') {
+    const body = await readJson(request);
+    const nombre = normalizar(requireString(body.nombre, 'nombre', 50));
+    const existente = await uno(env, 'SELECT ID_Producto FROM Producto WHERE Nombre = ?', nombre);
+    if (existente) throw new HttpError(409, 'Ya existe un producto con ese nombre');
+
+    const proveedor = await buscarOCrearProveedor(env, body.marca);
+    const descripcion = String(body.descripcion || '').trim().slice(0, 150);
+    const precio = requireNumber(body.precio ?? 0, 'precio');
+    const stockMinimo = requireInt(body.stockMinimo ?? 0, 'stockMinimo');
+    const stockMaximo = requireInt(body.stockMaximo ?? 50, 'stockMaximo');
+    const cantidad = requireInt(body.cantidadInicial ?? 0, 'cantidadInicial');
+    if (precio < 0) throw new HttpError(400, 'El precio no puede ser negativo');
+    if (stockMaximo < stockMinimo) throw new HttpError(400, 'El stock máximo no puede ser menor al mínimo');
+    if (cantidad > stockMaximo) throw new HttpError(400, 'La cantidad inicial supera el stock máximo');
+
+    const info = await ejecutar(
+      env,
+      `INSERT INTO Producto
+         (ID_Proveedor, Nombre, Descripcion, Precio_Venta, Existencia, Stock_Minimo, Stock_Maximo, Activo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      proveedor?.ID_Proveedor ?? null,
+      nombre,
+      descripcion,
+      precio,
+      cantidad,
+      stockMinimo,
+      stockMaximo,
+    );
+    return json(201, await getProducto(env, info.meta.last_row_id));
+  }
+
+  let match = path.match(/^\/api\/productos\/(\d+)\/stock-minimo$/);
+  if (method === 'PATCH' && match) {
+    const id = Number(match[1]);
+    const body = await readJson(request);
+    const producto = await getProducto(env, id);
+    const stockMinimo = requireInt(body.stockMinimo, 'stockMinimo');
+    if (stockMinimo > producto.stockMaximo) {
+      throw new HttpError(400, 'El stock mínimo no puede superar el stock máximo');
+    }
+    await ejecutar(env, 'UPDATE Producto SET Stock_Minimo = ? WHERE ID_Producto = ?', stockMinimo, id);
+    return json(200, await getProducto(env, id));
+  }
+
+  match = path.match(/^\/api\/productos\/(\d+)\/baja$/);
+  if (method === 'POST' && match) {
+    const id = Number(match[1]);
+    const body = await readJson(request);
+    const producto = await getProducto(env, id);
+    const tipo = normalizar(body.tipo || 'PARCIAL');
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    if (!['PARCIAL', 'TOTAL'].includes(tipo)) {
+      throw new HttpError(400, 'El tipo de baja debe ser PARCIAL o TOTAL');
+    }
+    const cantidad = tipo === 'TOTAL' ? producto.cantidad : requireInt(body.cantidad, 'cantidad', 1);
+    if (cantidad > producto.cantidad) {
+      throw new HttpError(400, `Solo hay ${producto.cantidad} piezas disponibles`);
+    }
+    if (cantidad <= 0) throw new HttpError(400, 'No hay piezas por dar de baja');
+
+    await env.DB.batch([
+      env.DB.prepare('UPDATE Producto SET Existencia = Existencia - ? WHERE ID_Producto = ?').bind(
+        cantidad,
+        id,
+      ),
+      env.DB.prepare(
+        `INSERT INTO Baja_Producto (ID_Producto, ID_Usuario, Fecha_Hora, Cantidad, Tipo_Baja)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).bind(id, usuarioId, new Date().toISOString(), cantidad, tipo),
+    ]);
+    return json(200, await getProducto(env, id));
+  }
+
+  match = path.match(/^\/api\/productos\/(\d+)\/baja-temporal$/);
+  if (method === 'POST' && match) {
+    const id = Number(match[1]);
+    const body = await readJson(request);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const producto = await getProducto(env, id);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE Producto SET Activo = 0 WHERE ID_Producto = ?').bind(id),
+      env.DB.prepare(
+        `INSERT INTO Baja_Producto (ID_Producto, ID_Usuario, Fecha_Hora, Cantidad, Tipo_Baja)
+         VALUES (?, ?, ?, ?, 'TEMPORAL')`,
+      ).bind(id, usuarioId, new Date().toISOString(), producto.cantidad),
+    ]);
+    return json(200, await getProducto(env, id));
+  }
+
+  match = path.match(/^\/api\/productos\/(\d+)\/reactivar$/);
+  if (method === 'POST' && match) {
+    const id = Number(match[1]);
+    await getProducto(env, id);
+    await ejecutar(env, 'UPDATE Producto SET Activo = 1 WHERE ID_Producto = ?', id);
+    return json(200, await getProducto(env, id));
+  }
+
+  match = path.match(/^\/api\/productos\/(\d+)$/);
+  if (method === 'DELETE' && match) {
+    const id = Number(match[1]);
+    await getProducto(env, id);
+    await ejecutar(env, 'UPDATE Producto SET Eliminado = 1, Activo = 0 WHERE ID_Producto = ?', id);
+    return json(200, { ok: true, id });
+  }
+
+  // Proveedores
+  if (method === 'GET' && path === '/api/proveedores') {
+    const proveedores = await varios(env, 'SELECT * FROM Proveedor ORDER BY Nombre');
+    const productos = await listProductos(env);
+    return json(
+      200,
+      proveedores.map((proveedor) => ({
+        id: proveedor.ID_Proveedor,
+        nombre: proveedor.Nombre,
+        productos: productos.filter((producto) => producto.proveedorId === proveedor.ID_Proveedor),
+      })),
+    );
+  }
+
+  if (method === 'POST' && path === '/api/proveedores') {
+    const body = await readJson(request);
+    const nombre = normalizar(requireString(body.nombre, 'nombre', 50));
+    const existente = await uno(env, 'SELECT * FROM Proveedor WHERE Nombre = ?', nombre);
+    if (existente) {
+      return json(200, { id: existente.ID_Proveedor, nombre: existente.Nombre, productos: [] });
+    }
+    const info = await ejecutar(env, 'INSERT INTO Proveedor (Nombre) VALUES (?)', nombre);
+    return json(201, { id: info.meta.last_row_id, nombre, productos: [] });
+  }
+
+  match = path.match(/^\/api\/proveedores\/(\d+)$/);
+  if (method === 'DELETE' && match) {
+    const id = Number(match[1]);
+    const proveedor = await uno(env, 'SELECT * FROM Proveedor WHERE ID_Proveedor = ?', id);
+    if (!proveedor) throw new HttpError(404, 'Proveedor no encontrado');
+    const productos = await uno(
+      env,
+      'SELECT COUNT(*) AS total FROM Producto WHERE ID_Proveedor = ? AND Eliminado = 0',
+      id,
+    );
+    if (productos.total > 0) {
+      throw new HttpError(409, 'No se puede eliminar un proveedor con productos asociados');
+    }
+    await ejecutar(env, 'DELETE FROM Proveedor WHERE ID_Proveedor = ?', id);
+    return json(200, { ok: true, id });
+  }
+
+  // Surtidos
+  if (method === 'GET' && path === '/api/surtidos') {
+    const surtidos = await varios(
+      env,
+      `SELECT s.*, pr.Nombre AS Proveedor_Nombre
+       FROM Surtido s
+       JOIN Proveedor pr ON pr.ID_Proveedor = s.ID_Proveedor
+       ORDER BY s.Fecha_Hora DESC, s.ID_Surtido DESC`,
+    );
+    const salida = [];
+    for (const surtido of surtidos) salida.push(await mapSurtido(env, surtido));
+    return json(200, salida);
+  }
+
+  if (method === 'POST' && path === '/api/surtidos') {
+    const body = await readJson(request);
+    const proveedorId = requireInt(body.proveedorId, 'proveedorId', 1);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const metodoPagoId = requireInt(
+      body.metodoPagoId ?? (await getMetodoId(env, 'EFECTIVO')),
+      'metodoPagoId',
+      1,
+    );
+    const lineas = Array.isArray(body.lineas) ? body.lineas : [];
+    if (lineas.length === 0) throw new HttpError(400, 'El surtido debe incluir al menos un producto');
+
+    const proveedor = await uno(env, 'SELECT * FROM Proveedor WHERE ID_Proveedor = ?', proveedorId);
+    if (!proveedor) throw new HttpError(404, 'Proveedor no encontrado');
+
+    const normalizadas = [];
+    for (const linea of lineas) {
+      const producto = await getProducto(env, requireInt(linea.productoId, 'productoId', 1));
+      normalizadas.push({
+        productoId: producto.id,
+        cantidad: requireInt(linea.cantidad, 'cantidad', 1),
+        costoUnitario: requireNumber(linea.costoUnitario ?? 0, 'costoUnitario'),
+      });
+    }
+    const total =
+      body.total !== undefined && body.total !== null
+        ? requireNumber(body.total, 'total')
+        : normalizadas.reduce((suma, linea) => suma + linea.cantidad * linea.costoUnitario, 0);
+    if (total < 0) throw new HttpError(400, 'El total no puede ser negativo');
+
+    const sentencias = [
+      env.DB.prepare(
+        `INSERT INTO Surtido (ID_Proveedor, ID_Usuario, ID_Metodo_Pago, Fecha_Hora, Total)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).bind(proveedorId, usuarioId, metodoPagoId, new Date().toISOString(), total),
+      ...normalizadas.flatMap((linea) => [
+        env.DB.prepare(
+          `INSERT INTO Detalle_Surtido (ID_Surtido, ID_Producto, Cantidad, Costo_Unitario)
+           SELECT MAX(ID_Surtido), ?, ?, ? FROM Surtido`,
+        ).bind(linea.productoId, linea.cantidad, linea.costoUnitario),
+        env.DB.prepare('UPDATE Producto SET Existencia = Existencia + ? WHERE ID_Producto = ?').bind(
+          linea.cantidad,
+          linea.productoId,
+        ),
+      ]),
+    ];
+    const resultados = await env.DB.batch(sentencias);
+    const surtidoId = resultados[0].meta.last_row_id;
+    const row = await uno(
+      env,
+      `SELECT s.*, pr.Nombre AS Proveedor_Nombre
+       FROM Surtido s JOIN Proveedor pr ON pr.ID_Proveedor = s.ID_Proveedor
+       WHERE s.ID_Surtido = ?`,
+      surtidoId,
+    );
+    return json(201, await mapSurtido(env, row));
+  }
+
+  match = path.match(/^\/api\/surtidos\/(\d+)$/);
+  if (method === 'PUT' && match) {
+    const id = Number(match[1]);
+    const body = await readJson(request);
+    const actual = await uno(env, 'SELECT * FROM Surtido WHERE ID_Surtido = ?', id);
+    if (!actual) throw new HttpError(404, 'Surtido no encontrado');
+
+    const proveedorId = requireInt(body.proveedorId ?? actual.ID_Proveedor, 'proveedorId', 1);
+    const lineas = Array.isArray(body.lineas) ? body.lineas : [];
+    if (lineas.length === 0) throw new HttpError(400, 'El surtido debe incluir al menos un producto');
+    const normalizadas = [];
+    for (const linea of lineas) {
+      const producto = await getProducto(env, requireInt(linea.productoId, 'productoId', 1));
+      normalizadas.push({
+        productoId: producto.id,
+        cantidad: requireInt(linea.cantidad, 'cantidad', 1),
+        costoUnitario: requireNumber(linea.costoUnitario ?? 0, 'costoUnitario'),
+      });
+    }
+    const total =
+      body.total !== undefined && body.total !== null
+        ? requireNumber(body.total, 'total')
+        : normalizadas.reduce((suma, linea) => suma + linea.cantidad * linea.costoUnitario, 0);
+
+    const anteriores = await varios(env, 'SELECT * FROM Detalle_Surtido WHERE ID_Surtido = ?', id);
+    for (const anterior of anteriores) {
+      const producto = await uno(
+        env,
+        'SELECT Existencia FROM Producto WHERE ID_Producto = ?',
+        anterior.ID_Producto,
+      );
+      if (producto && producto.Existencia < anterior.Cantidad) {
+        throw new HttpError(409, 'No hay existencias suficientes para revertir el surtido anterior');
+      }
+    }
+
+    const sentencias = [
+      ...anteriores.map((anterior) =>
+        env.DB.prepare('UPDATE Producto SET Existencia = Existencia - ? WHERE ID_Producto = ?').bind(
+          anterior.Cantidad,
+          anterior.ID_Producto,
+        ),
+      ),
+      env.DB.prepare('DELETE FROM Detalle_Surtido WHERE ID_Surtido = ?').bind(id),
+      ...normalizadas.flatMap((linea) => [
+        env.DB.prepare(
+          `INSERT INTO Detalle_Surtido (ID_Surtido, ID_Producto, Cantidad, Costo_Unitario)
+           VALUES (?, ?, ?, ?)`,
+        ).bind(id, linea.productoId, linea.cantidad, linea.costoUnitario),
+        env.DB.prepare('UPDATE Producto SET Existencia = Existencia + ? WHERE ID_Producto = ?').bind(
+          linea.cantidad,
+          linea.productoId,
+        ),
+      ]),
+      env.DB.prepare('UPDATE Surtido SET ID_Proveedor = ?, Total = ? WHERE ID_Surtido = ?').bind(
+        proveedorId,
+        total,
+        id,
+      ),
+    ];
+    await env.DB.batch(sentencias);
+
+    const row = await uno(
+      env,
+      `SELECT s.*, pr.Nombre AS Proveedor_Nombre
+       FROM Surtido s JOIN Proveedor pr ON pr.ID_Proveedor = s.ID_Proveedor
+       WHERE s.ID_Surtido = ?`,
+      id,
+    );
+    return json(200, await mapSurtido(env, row));
+  }
+
+  // Ventas
+  if (method === 'GET' && path === '/api/ventas') {
+    const fecha = url.searchParams.get('fecha') || fechaLocal();
+    const ventas = await varios(
+      env,
+      `SELECT v.*, m.Nombre AS Metodo_Nombre
+       FROM Venta v
+       LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+       WHERE date(v.Fecha_Hora, '${OFFSET_SQL}') = ?
+         AND COALESCE(v.Concepto, 'VENTA') = 'VENTA'
+       ORDER BY v.Fecha_Hora DESC`,
+      fecha,
+    );
+    const salida = [];
+    for (const venta of ventas) salida.push(await mapVenta(env, venta));
+    return json(200, salida);
+  }
+
+  if (method === 'POST' && path === '/api/ventas') {
+    const body = await readJson(request);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const metodoPagoId = requireInt(
+      body.metodoPagoId ?? (await getMetodoId(env, body.medioPago)),
+      'metodoPagoId',
+      1,
+    );
+    const lineas = Array.isArray(body.lineas) ? body.lineas : [];
+    if (lineas.length === 0) throw new HttpError(400, 'La venta debe incluir al menos un producto');
+
+    const normalizadas = [];
+    for (const linea of lineas) {
+      const producto = await getProducto(env, requireInt(linea.productoId, 'productoId', 1));
+      const cantidad = requireInt(linea.cantidad, 'cantidad', 1);
+      if (!producto.activo) throw new HttpError(409, `${producto.nombre} no está disponible`);
+      if (cantidad > producto.cantidad) {
+        throw new HttpError(409, `Solo hay ${producto.cantidad} piezas de ${producto.nombre}`);
+      }
+      normalizadas.push({
+        productoId: producto.id,
+        cantidad,
+        precioUnitario: requireNumber(linea.precioUnitario ?? producto.precio, 'precioUnitario'),
+      });
+    }
+    const total = normalizadas.reduce(
+      (suma, linea) => suma + linea.cantidad * linea.precioUnitario,
+      0,
+    );
+
+    const corte = await getOrCreateOpenCorte(env, usuarioId);
+    const sentencias = [
+      env.DB.prepare(
+        `INSERT INTO Venta (Fecha_Hora, Total, ID_Metodo_Pago, ID_Usuario, ID_Corte)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).bind(new Date().toISOString(), total, metodoPagoId, usuarioId, corte.ID_Corte),
+      ...normalizadas.flatMap((linea) => [
+        env.DB.prepare(
+          `INSERT INTO Detalle_Venta (ID_Venta, ID_Producto, Cantidad, Precio_Unitario)
+           SELECT MAX(ID_Venta), ?, ?, ? FROM Venta`,
+        ).bind(linea.productoId, linea.cantidad, linea.precioUnitario),
+        env.DB.prepare('UPDATE Producto SET Existencia = Existencia - ? WHERE ID_Producto = ?').bind(
+          linea.cantidad,
+          linea.productoId,
+        ),
+      ]),
+    ];
+    const resultados = await env.DB.batch(sentencias);
+    const ventaId = resultados[0].meta.last_row_id;
+    const row = await uno(
+      env,
+      `SELECT v.*, m.Nombre AS Metodo_Nombre
+       FROM Venta v LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+       WHERE v.ID_Venta = ?`,
+      ventaId,
+    );
+    return json(201, await mapVenta(env, row));
+  }
+
+  // Caja
+  if (method === 'GET' && path === '/api/caja/actual') {
+    const usuarioId = Number(url.searchParams.get('usuarioId') || 1);
+    return json(200, await getCaja(env, usuarioId));
+  }
+
+  if (method === 'PATCH' && path === '/api/caja/fondo') {
+    const body = await readJson(request);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const fondo = requireNumber(body.fondoInicial, 'fondoInicial');
+    if (fondo < 0) throw new HttpError(400, 'El fondo no puede ser negativo');
+    const corte = await getOrCreateOpenCorte(env, usuarioId);
+    await ejecutar(env, 'UPDATE Corte_Caja SET Fondo_Inicial = ? WHERE ID_Corte = ?', fondo, corte.ID_Corte);
+    return json(200, await getCaja(env, usuarioId));
+  }
+
+  if (method === 'POST' && path === '/api/caja/pagos') {
+    const body = await readJson(request);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const metodoPagoId = requireInt(
+      body.metodoPagoId ?? (await getMetodoId(env, body.medioPago)),
+      'metodoPagoId',
+      1,
+    );
+    const total = requireNumber(body.total, 'total');
+    if (total <= 0) throw new HttpError(400, 'El total debe ser mayor a cero');
+    const corte = await getOrCreateOpenCorte(env, usuarioId);
+    const info = await ejecutar(
+      env,
+      `INSERT INTO Venta (Fecha_Hora, Total, ID_Metodo_Pago, ID_Usuario, ID_Corte, Concepto)
+       VALUES (?, ?, ?, ?, ?, 'PAGO')`,
+      new Date().toISOString(),
+      total,
+      metodoPagoId,
+      usuarioId,
+      corte.ID_Corte,
+    );
+    const row = await uno(
+      env,
+      `SELECT v.*, m.Nombre AS Metodo_Nombre
+       FROM Venta v LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+       WHERE v.ID_Venta = ?`,
+      info.meta.last_row_id,
+    );
+    return json(201, await mapVenta(env, row));
+  }
+
+  if (method === 'POST' && path === '/api/caja/cerrar') {
+    const body = await readJson(request);
+    const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+    const corte = await getOpenCorte(env);
+    if (!corte) throw new HttpError(404, 'No hay un corte de caja abierto');
+    const { totalVentas, totales } = await computeCorteTotales(env, corte.ID_Corte);
+    const surtidos = await uno(
+      env,
+      'SELECT COALESCE(SUM(Total), 0) AS total FROM Surtido WHERE Fecha_Hora >= ?',
+      corte.Fecha_Hora_Apertura,
+    );
+    const totalSurtidos = Number(surtidos?.total || 0);
+    const efectivoEsperado = Number(corte.Fondo_Inicial || 0) + Number(totales.EFECTIVO || 0);
+    const efectivoContado =
+      body.efectivoContado === undefined || body.efectivoContado === null
+        ? efectivoEsperado
+        : requireNumber(body.efectivoContado, 'efectivoContado');
+    const ahora = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE Corte_Caja
+         SET Estado = 'CERRADO',
+             Fecha_Hora_Cierre = ?,
+             Total_Ventas = ?,
+             Total_Surtidos = ?,
+             Saldo = ?,
+             Efectivo_Contado = ?
+         WHERE ID_Corte = ?`,
+      ).bind(ahora, totalVentas, totalSurtidos, totalVentas - totalSurtidos, efectivoContado, corte.ID_Corte),
+      env.DB.prepare(
+        `INSERT INTO Corte_Caja
+           (ID_Usuario, Fecha, Fecha_Hora_Apertura, Fondo_Inicial, Estado)
+         VALUES (?, ?, ?, ?, 'ABIERTO')`,
+      ).bind(usuarioId, fechaLocal(), ahora, Number(corte.Fondo_Inicial || 0)),
+    ]);
+    const actualizado = await uno(env, 'SELECT * FROM Corte_Caja WHERE ID_Corte = ?', corte.ID_Corte);
+    return json(200, { ...(await mapCorte(env, actualizado)), usuarioId });
+  }
+
+  // Reportes
+  if (method === 'GET' && path === '/api/reportes') {
+    const meses = {
+      ENERO: '01', FEBRERO: '02', MARZO: '03', ABRIL: '04', MAYO: '05', JUNIO: '06',
+      JULIO: '07', AGOSTO: '08', SEPTIEMBRE: '09', OCTUBRE: '10', NOVIEMBRE: '11', DICIEMBRE: '12',
+    };
+    const periodo = normalizar(url.searchParams.get('periodo') || '');
+    const mes = meses[periodo];
+    if (!mes) throw new HttpError(400, 'Periodo inválido');
+    const anio = String(url.searchParams.get('anio') || new Date().getFullYear());
+    const ventas = await varios(
+      env,
+      `SELECT * FROM Venta
+       WHERE strftime('%m', Fecha_Hora, '${OFFSET_SQL}') = ?
+         AND strftime('%Y', Fecha_Hora, '${OFFSET_SQL}') = ?`,
+      mes,
+      anio,
+    );
+    const totalVentas = ventas.reduce((suma, venta) => suma + Number(venta.Total || 0), 0);
+    const surtidos = await varios(
+      env,
+      `SELECT * FROM Surtido
+       WHERE strftime('%m', Fecha_Hora, '${OFFSET_SQL}') = ?
+         AND strftime('%Y', Fecha_Hora, '${OFFSET_SQL}') = ?`,
+      mes,
+      anio,
+    );
+    const totalSurtidos = surtidos.reduce((suma, surtido) => suma + Number(surtido.Total || 0), 0);
+    const topProductos = await varios(
+      env,
+      `SELECT p.Nombre AS nombre, SUM(dv.Cantidad) AS piezas, SUM(dv.Cantidad * dv.Precio_Unitario) AS importe
+       FROM Detalle_Venta dv
+       JOIN Venta v ON v.ID_Venta = dv.ID_Venta
+       JOIN Producto p ON p.ID_Producto = dv.ID_Producto
+       WHERE strftime('%m', v.Fecha_Hora, '${OFFSET_SQL}') = ?
+         AND strftime('%Y', v.Fecha_Hora, '${OFFSET_SQL}') = ?
+       GROUP BY p.ID_Producto
+       ORDER BY piezas DESC
+       LIMIT 5`,
+      mes,
+      anio,
+    );
+    return json(200, {
+      periodo,
+      anio,
+      numVentas: ventas.length,
+      totalVentas,
+      totalSurtidos,
+      saldo: totalVentas - totalSurtidos,
+      topProductos,
+    });
+  }
+
+  throw new HttpError(404, `Ruta no encontrada: ${method} ${path}`);
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await manejar(request, env);
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : 500;
+      if (status >= 500) console.error(error);
+      return json(status, { error: error.message || 'Error interno del servidor' });
+    }
+  },
+};

@@ -1,5 +1,5 @@
 ﻿Evidencia de compilación y pruebas — Punto de Venta 1.0.3+4
-Fecha: 2026-12-07
+Fecha: 2026-12-10
 Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
 
 1) Análisis estático
@@ -10,7 +10,7 @@ Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
 
 3) Compilación de release
    flutter build apk --release \
-     --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api
+     --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api
    ->  build/app/outputs/flutter-apk/app-release.apk
 
 4) Datos del APK
@@ -23,7 +23,7 @@ Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
 5) Firma
    Certificado: CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX
    SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5
-   SHA-256 del APK: 88f2c4c2856eeed835a3b5d9e36080d3e5e49b95c4e6725ffec2b8e34665277c
+   SHA-256 del APK: cbb6a17be0fc7670d5ec2e061755fd8b4c3f12bface290b609ee481949f32ead
 
 6) Build sin keystore (ruta de F-Droid / CI)
    gradlew :app:assembleRelease sin android/key.properties  ->  BUILD SUCCESSFUL
@@ -33,6 +33,6 @@ Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
    Fuente incluida: Roboto (Apache 2.0). No se incluye Arial ni recursos propietarios.
 
 8) Servidor de la demo pública
-   URL incluida en el APK: https://punto-venta-utng.duckdns.org/api
+   URL incluida en el APK: https://punto-venta.punto-venta-api.workers.dev/api
    Modo: DEMO_MODE=true (cuentas demo y demo.caja, sin admin/super/user)
-   Despliegue: deploy/oracle/ (Docker + Caddy + volumen persistente)
+   Despliegue: cloudflare/ (Cloudflare Workers + D1)

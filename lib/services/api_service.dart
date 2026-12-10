@@ -33,7 +33,7 @@ class ApiService {
   static final ApiService instance = ApiService._();
 
   /// Servidor de demostración incluido en las versiones publicadas.
-  static const String publicBaseUrl = 'https://punto-venta-utng.duckdns.org/api';
+  static const String publicBaseUrl = 'https://punto-venta.punto-venta-api.workers.dev/api';
 
   static const String _envUrl = String.fromEnvironment('API_URL');
   static const String _prefsKey = 'api_base_url';

@@ -61,7 +61,7 @@ Builds:
       - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api
+      - $$flutter$$/bin/flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api
     # flutter.ndkVersion = 28.2.13676358 (r28c); Flutter lo declara en el Gradle.
     ndk: r28c
 

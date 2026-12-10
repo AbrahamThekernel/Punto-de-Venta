@@ -41,6 +41,13 @@ app.*.map.json
 .widget_preview/
 
 # API / base de datos local
+/cloudflare/node_modules/
+/cloudflare/.wrangler/
+/cloudflare/.dev.vars
+/cloudflare/url.txt
+/cloudflare/*.sqlite
+/cloudflare/*.sqlite-shm
+/cloudflare/*.sqlite-wal
 /server/node_modules/
 /server/punto_venta.db
 /server/punto_venta.db-shm

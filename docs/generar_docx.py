@@ -609,9 +609,9 @@ add_table(
         ["**Compañero o compañera**", ""],
         ["**Aplicación**", "Punto de Venta — Sistema de Gestión de Inventario"],
         ["**Repositorio**", "https://github.com/AbrahamThekernel/Punto-de-Venta"],
-        ["**Ruta de distribución**", "GitHub Releases (APK) y GitHub Pages (Web). La API Node.js + SQLite se despliega aparte con HTTPS."],
+        ["**Ruta de distribución**", "GitHub Releases (APK) y GitHub Pages (Web). La demo pública corre en Cloudflare Workers + D1 con HTTPS."],
         ["**Enlace de descarga o acceso**", "Repositorio y releases: https://github.com/AbrahamThekernel/Punto-de-Venta/releases · Web: https://abrahamthekernel.github.io/Punto-de-Venta/ (por publicar)"],
-        ["**Fecha**", "07/12/2026"],
+        ["**Fecha**", "10/12/2026"],
         ["**Versión distribuida**", "1.0.3+4 · ApplicationId `mx.utng.puntodeventa`"],
     ],
     [4.6, 12.8], font=9, header_font=9,
@@ -621,12 +621,13 @@ h3("1.1 Qué hace la aplicación")
 p("**Punto de Venta** es una aplicación Flutter para pequeños comercios que concentra el "
   "inventario, las ventas, los cobros, el corte de caja, los proveedores y los reportes. La "
   "interfaz se comunica con una API REST desarrollada en Node.js que guarda la información en "
-  "SQLite. El sistema maneja tres roles: **USUARIO** (pagos y corte de caja), "
+  "SQLite. La demo pública usa una versión equivalente de esa API en **Cloudflare Workers + D1**, "
+  "con el mismo contrato y HTTPS. El sistema maneja tres roles: **USUARIO** (pagos y corte de caja), "
   "**ADMINISTRADOR** (inventario, ventas, proveedores, pagos y corte) y **SUPERUSUARIO** "
   "(todas las funciones, incluidos reportes y usuarios).")
 p("La versión distribuida es la **1.0.3+4**. Se entrega como APK firmado para Android y como "
   "compilación web para GitHub Pages. El APK publicado apunta a la demo pública con HTTPS en "
-  "`https://punto-venta-utng.duckdns.org/api`, así que permite iniciar sesión desde cualquier red "
+  "`https://punto-venta.punto-venta-api.workers.dev/api`, así que permite iniciar sesión desde cualquier red "
   "sin encender la API; la interfaz evaluada con usuarios es la misma de la 1.0.2+3. Para "
   "desarrollo local se usa `http://localhost:3000/api` (escritorio) y "
   "`http://10.0.2.2:3000/api` (emulador de Android).")
@@ -678,7 +679,7 @@ add_table(
 )
 callout("**Coherencia con la versión real.** La ficha describe únicamente funciones implementadas "
         "en la versión 1.0.3+4. El APK publicado apunta a la demo pública con HTTPS "
-        "(`https://punto-venta-utng.duckdns.org/api`); la web de GitHub Pages necesita esa misma API "
+        "(`https://punto-venta.punto-venta-api.workers.dev/api`); la web de GitHub Pages necesita esa misma API "
         "en un servicio aparte, porque Pages no proporciona base de datos. Las contraseñas y usuarios "
         "que aparecen en las capturas son datos simulados de demostración.", "info", 8.8)
 
@@ -783,13 +784,13 @@ shade_paragraph(code, "0B2545")
 for line in [
     "flutter analyze  ->  No issues found! (ran in 12.2s)",
     "flutter test     ->  00:03 +1: All tests passed!",
-    "flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api  ->  dist/punto_de_venta-1.0.3.apk",
+    "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/punto_de_venta-1.0.3.apk",
     "flutter build web --release --base-href /Punto-de-Venta/  ->  dist/web/",
     "",
     "APK firmado:",
     "  CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX",
     "  SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5",
-    "  SHA-256 del APK: 88f2c4c2856eeed835a3b5d9e36080d3e5e49b95c4e6725ffec2b8e34665277c",
+    "  SHA-256 del APK: cbb6a17be0fc7670d5ec2e061755fd8b4c3f12bface290b609ee481949f32ead",
 ]:
     run = code.add_run(("  " + line if line else "") + "\n")
     run.font.name = "Consolas"
@@ -1251,7 +1252,7 @@ for line in [
     "flutter run",
     "",
     "# 3) APK firmado",
-    "flutter build apk --release --dart-define=API_URL=https://punto-venta-utng.duckdns.org/api",
+    "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api",
     "",
     "# 4) Web para GitHub Pages",
     "flutter build web --release --base-href /Punto-de-Venta/ \\",

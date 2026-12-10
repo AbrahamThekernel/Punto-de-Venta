@@ -6,7 +6,10 @@ administrada por una API REST incluida en `server/`.
 
 La API puede correr en tu computadora o en un servidor público con HTTPS. Con la
 API desplegada, cualquier persona puede entrar desde cualquier red sin encender
-nada; la guía está en [deploy/oracle/README.md](deploy/oracle/README.md).
+nada. La opción recomendada es **Cloudflare Workers + D1** (gratis, sin tarjeta):
+la guía y el script de despliegue están en
+[cloudflare/README.md](cloudflare/README.md). También queda la alternativa de una
+VM con Docker en [deploy/oracle/README.md](deploy/oracle/README.md).
 
 - **Versión:** 1.0.3+4
 - **Paquete Android:** `mx.utng.puntodeventa`
@@ -35,13 +38,17 @@ nada; la guía está en [deploy/oracle/README.md](deploy/oracle/README.md).
 
 Si solo quieres probar la app, no necesitas instalar Node ni encender la API:
 
+- **API de demostración:** <https://punto-venta.punto-venta-api.workers.dev/api>
+- **Cuentas:** `demo` / `demo123` (administrador) y `demo.caja` / `demo123`
+  (cajero)
+
 1. Descarga el APK desde **Releases** e instálalo.
-2. Entra con la cuenta de demostración que aparece en las notas del Release.
+2. Entra con `demo` / `demo123`.
 3. Si la dirección del servidor cambia, toca **«SERVIDOR: …»** en el inicio de
    sesión y escribe la nueva URL (`https://…/api`).
 
-El APK publicado trae la dirección del servidor de demostración incluida, así que
-funciona en Wi-Fi o datos móviles desde cualquier lugar.
+El APK publicado trae la dirección de la demo incluida, así que funciona en Wi-Fi
+o datos móviles desde cualquier lugar sin configurar nada.
 
 ## Requisitos
 
@@ -115,17 +122,19 @@ la base, detén la API, borra `server/punto_venta.db` y vuelve a iniciarla.
 
 ### API pública 24/7
 
-Para que la app funcione sin encender tu computadora, despliega `server/` en una
-VM con Docker y HTTPS. Está todo listo en [deploy/oracle](deploy/oracle/README.md):
-Dockerfile, `docker-compose.yml` con Caddy (certificado automático) y un volumen
-persistente para la base.
+Para que la app funcione sin encender tu computadora, publica `cloudflare/` en
+**Cloudflare Workers + D1**. Es gratis, no pide tarjeta y no hay que mantener una
+máquina encendida. La guía completa está en
+[cloudflare/README.md](cloudflare/README.md); el camino corto es:
 
-```bash
-cd deploy/oracle
-cp .env.example .env   # define DOMAIN y DEMO_PASSWORD
-docker compose up -d --build
-curl https://TU_DOMINIO/api/health
+```powershell
+cd cloudflare
+powershell -ExecutionPolicy Bypass -File .\desplegar.ps1
 ```
+
+El script inicia sesión, crea la base, publica la API y te devuelve la URL
+`https://...workers.dev/api`. Si prefieres una VM propia con Docker y HTTPS,
+sigue [deploy/oracle](deploy/oracle/README.md).
 
 ## 2. Ejecutar la app
 

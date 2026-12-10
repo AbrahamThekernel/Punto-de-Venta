@@ -115,7 +115,7 @@ publica con `base-href` `/<nombre-del-repo>/`. En *Settings → Pages → Build 
 deployment → Source* elige **GitHub Actions** (si no, el paso *Setup Pages*
 falla con «Get Pages site failed»). Después configura en *Settings → Secrets and
 variables → Actions* la variable `API_URL` con la URL HTTPS de la API (por
-ejemplo `https://punto-venta-utng.duckdns.org/api`). Sin ella, la web usa la
+ejemplo `https://punto-venta.punto-venta-api.workers.dev/api`). Sin ella, la web usa la
 misma demo pública que el APK.
 
 ## 6. F-Droid
