@@ -8,6 +8,7 @@ import '../data/ventas_store.dart';
 import '../main.dart';
 import '../theme/app_theme.dart';
 import 'corte_caja_screen.dart';
+import 'cortes_screen.dart';
 import 'inventario_screen.dart';
 import 'login_screen.dart';
 import 'pagos_screen.dart';
@@ -105,6 +106,12 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.calculate_outlined,
         permiso: Permiso.corteCaja,
         builder: (_) => const CorteCajaScreen(),
+      ),
+      _MenuOption(
+        label: 'CORTES\nANTERIORES',
+        icon: Icons.history,
+        permiso: Permiso.cortes,
+        builder: (_) => const CortesScreen(),
       ),
       _MenuOption(
         label: 'PROVEEDORES',

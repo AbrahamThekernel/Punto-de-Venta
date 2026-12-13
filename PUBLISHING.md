@@ -1,11 +1,11 @@
-# Publicación — Punto de Venta 1.0.3+4
+# Publicación — Punto de Venta 1.1.0+5
 
 Guía para distribuir la app por **GitHub Releases**, **web en Cloudflare** y
 **F-Droid**, siguiendo el *Manual para publicar y distribuir gratis aplicaciones
 Flutter*. La app es GPL-3.0-or-later y no contiene servicios propietarios.
 
 - Paquete: `mx.utng.puntodeventa`
-- Versión: `1.0.3+4`
+- Versión: `1.1.0+5`
 - APK: `build/app/outputs/flutter-apk/app-release.apk` (no se versiona en git)
 - Servidor: `cloudflare/` (Workers + D1) y `server/` (Node.js 24 + `node:sqlite`)
 
@@ -36,10 +36,15 @@ API con HTTPS.
 ### Modo demostración
 
 Con `DEMO_MODE=true` el servidor crea solo las cuentas `demo` y `demo.caja`
-(contraseña `DEMO_PASSWORD`), bloquea la administración de usuarios y limita el
-login a 20 intentos por minuto y por IP. Es lo recomendado para una URL pública:
-cualquiera puede probar la app, pero no acceder a cuentas de administración con
-contraseñas conocidas.
+(contraseña `DEMO_PASSWORD`), permite el autorregistro de cuentas con rol
+`USUARIO`, bloquea la administración de usuarios y limita el login a 20 intentos
+por minuto y por IP y el registro a 10 cuentas por minuto y por IP. Es lo
+recomendado para una URL pública: cualquiera puede probar la app, pero no
+acceder a cuentas de administración con contraseñas conocidas.
+
+La demo también siembra dos cortes cerrados de ejemplo la primera vez que se
+inicia con una base vacía, para que **CORTES ANTERIORES** y el PDF se puedan
+probar sin registrar ventas antes.
 
 > Una demo pública es de solo prueba: cualquiera con la contraseña puede cambiar
 > inventario y ventas. No cargues datos reales de clientes.
@@ -85,7 +90,7 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Guarda una copia con nombre de versión (por ejemplo
-`dist/punto_de_venta-1.0.3.apk`) solo para adjuntarla al Release; `dist/` está
+`dist/punto_de_venta-1.1.0.apk`) solo para adjuntarla al Release; `dist/` está
 ignorado por git.
 
 ## 4. GitHub Releases
@@ -95,12 +100,12 @@ ignorado por git.
 
    ```bash
    git add -A
-   git commit -m "Punto de Venta 1.0.3"
-   git tag -a v1.0.3 -m "Punto de Venta 1.0.3"
+   git commit -m "Punto de Venta 1.1.0"
+   git tag -a v1.1.0 -m "Punto de Venta 1.1.0"
    git push origin master --tags
    ```
 
-3. En GitHub: *Releases → Draft a new release*, elige `v1.0.3`, adjunta el APK
+3. En GitHub: *Releases → Draft a new release*, elige `v1.1.0`, adjunta el APK
    firmado y pega las notas de `CHANGELOG.md`.
 4. No adjuntes keystore, `key.properties`, `punto_venta.db` ni datos de usuarios.
 
@@ -200,3 +205,8 @@ flutter analyze
 flutter test
 cd server && npm start
 ```
+
+Las pruebas de modelo verifican el historial de cortes y sus ventas. En
+`cloudflare/`, `node pruebas.mjs --registro` prueba además el autorregistro y
+deja una cuenta `USUARIO` en la base (bórrala con `wrangler d1 execute` si hace
+falta).

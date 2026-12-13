@@ -172,6 +172,75 @@ revisar(cierre.status === 200, 'se cierra el corte', cierre);
 revisar(cierre.datos?.efectivoContado >= 0, 'el corte reporta efectivo contado', cierre.datos);
 
 // ---------------------------------------------------------------------------
+console.log('\nHistorial de cortes');
+const cortes = await pedir('GET', '/api/cortes');
+revisar(cortes.status === 200, 'GET /api/cortes responde 200', cortes);
+revisar(Array.isArray(cortes.datos) && cortes.datos.length >= 1, 'hay cortes cerrados', cortes.datos);
+const corteReciente = Array.isArray(cortes.datos)
+  ? cortes.datos.find((c) => c.id === cierre.datos?.id) || cortes.datos[0]
+  : null;
+revisar(
+  corteReciente?.id === cierre.datos?.id,
+  'el corte recién cerrado aparece primero',
+  corteReciente,
+);
+revisar(
+  corteReciente?.efectivoContado !== null && corteReciente?.efectivoContado !== undefined,
+  'el historial incluye el arqueo',
+  corteReciente,
+);
+
+const detalleCorte = await pedir('GET', `/api/cortes/${cierre.datos?.id}`);
+revisar(detalleCorte.status === 200, 'GET /api/cortes/:id responde 200', detalleCorte);
+revisar(Array.isArray(detalleCorte.datos?.ventas), 'el detalle trae ventas', detalleCorte.datos);
+const ventaDetalle = detalleCorte.datos?.ventas?.find((v) => v.id === venta.datos?.id);
+revisar(!!ventaDetalle, 'el detalle incluye la venta de prueba', detalleCorte.datos?.ventas);
+revisar(
+  ventaDetalle?.lineas?.[0]?.productoId === productoId &&
+    ventaDetalle?.lineas?.[0]?.cantidad === 2 &&
+    ventaDetalle?.lineas?.[0]?.precioUnitario === 12.5,
+  'la venta trae producto, cantidad y precio',
+  ventaDetalle,
+);
+
+const corteFantasma = await pedir('GET', '/api/cortes/999999');
+revisar(corteFantasma.status === 404, 'un corte inexistente responde 404', corteFantasma);
+
+// El registro deja una cuenta en la demo; se prueba solo con --registro.
+if (process.argv.includes('--registro')) {
+  console.log('\nRegistro de usuarios');
+  const nuevoUsuario = `prueba.${Date.now()}`;
+  const registro = await pedir('POST', '/api/auth/registro', {
+    usuario: nuevoUsuario,
+    contrasena: 'prueba123',
+    nombreCompleto: 'Cuenta de prueba',
+  });
+  revisar(registro.status === 201, 'POST /api/auth/registro crea la cuenta', registro);
+  revisar(registro.datos?.rol === 'USUARIO', 'la cuenta nueva es USUARIO', registro.datos);
+
+  const duplicado = await pedir('POST', '/api/auth/registro', {
+    usuario: nuevoUsuario,
+    contrasena: 'prueba123',
+    nombreCompleto: 'Cuenta de prueba',
+  });
+  revisar(duplicado.status === 409, 'un usuario repetido responde 409', duplicado);
+
+  const loginNuevo = await pedir('POST', '/api/auth/login', {
+    usuario: nuevoUsuario,
+    contrasena: 'prueba123',
+  });
+  revisar(loginNuevo.status === 200, 'la cuenta nueva inicia sesión', loginNuevo);
+
+  const corto = await pedir('POST', '/api/auth/registro', {
+    usuario: `x${Date.now()}`,
+    contrasena: '123',
+    nombreCompleto: 'Clave corta',
+  });
+  revisar(corto.status === 400, 'rechaza contraseñas de menos de 6 caracteres', corto);
+  console.log(`  nota: se creó la cuenta ${nuevoUsuario}; bórrala con wrangler si hace falta.`);
+}
+
+// ---------------------------------------------------------------------------
 console.log('\nReportes y permisos');
 const ahora = new Date(Date.now() - 6 * 3600 * 1000);
 const reporte = await pedir(

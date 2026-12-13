@@ -4,6 +4,7 @@ import '../data/usuarios.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
+import 'registro_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -324,6 +325,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
               const SizedBox(height: 18),
+              TextButton.icon(
+                onPressed: _cargando
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const RegistroScreen(),
+                        ),
+                      ),
+                icon: const Icon(
+                  Icons.person_add_alt_1_outlined,
+                  size: 18,
+                  color: AppColors.blueLight,
+                ),
+                label: const Text(
+                  'CREAR CUENTA NUEVA',
+                  style: TextStyle(
+                    color: AppColors.blueLight,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               TextButton.icon(
                 onPressed: _cargando ? null : _configurarServidor,
                 icon: const Icon(

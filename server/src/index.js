@@ -5,6 +5,8 @@ const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY_BYTES = 1_000_000;
 const LOGIN_WINDOW_MS = 60_000;
 const LOGIN_MAX_INTENTOS = 20;
+const REGISTRO_MAX_INTENTOS = 10;
+const MAX_CUENTAS = 300;
 
 /** Intentos de login por IP para frenar el spam en la demo pública. */
 const intentosLogin = new Map();
@@ -28,6 +30,21 @@ function limitarLogin(req) {
   registro.total += 1;
   if (registro.total > LOGIN_MAX_INTENTOS) {
     throw new HttpError(429, 'Demasiados intentos de acceso. Espera un minuto.');
+  }
+}
+
+/** Limita cuántas cuentas nuevas puede crear una misma IP en un minuto. */
+function limitarRegistro(req) {
+  const ahora = Date.now();
+  const ip = `registro:${ipCliente(req)}`;
+  const registro = intentosLogin.get(ip);
+  if (!registro || ahora - registro.inicio > LOGIN_WINDOW_MS) {
+    intentosLogin.set(ip, { inicio: ahora, total: 1 });
+    return;
+  }
+  registro.total += 1;
+  if (registro.total > REGISTRO_MAX_INTENTOS) {
+    throw new HttpError(429, 'Demasiados registros. Espera un minuto.');
   }
 }
 
@@ -261,8 +278,10 @@ function mapSurtido(row) {
 
 function computeCorteTotales(corteId) {
   const totales = {};
+  const conteos = {};
   for (const metodo of db.prepare('SELECT Nombre FROM Metodo_Pago ORDER BY ID_Metodo_Pago').all()) {
     totales[metodo.Nombre] = 0;
+    conteos[metodo.Nombre] = 0;
   }
   const filas = db
     .prepare(`
@@ -275,15 +294,17 @@ function computeCorteTotales(corteId) {
   let numPagos = 0;
   let totalVentas = 0;
   for (const fila of filas) {
-    totales[getMetodoNombre(fila.ID_Metodo_Pago)] = Number(fila.total || 0);
+    const nombre = getMetodoNombre(fila.ID_Metodo_Pago);
+    totales[nombre] = Number(fila.total || 0);
+    conteos[nombre] = Number(fila.num || 0);
     numPagos += fila.num;
     totalVentas += Number(fila.total || 0);
   }
-  return { totales, numPagos, totalVentas };
+  return { totales, conteos, numPagos, totalVentas };
 }
 
 function mapCorte(row) {
-  const { totales, numPagos, totalVentas } = computeCorteTotales(row.ID_Corte);
+  const { totales, conteos, numPagos, totalVentas } = computeCorteTotales(row.ID_Corte);
   const limite = row.Fecha_Hora_Cierre || new Date().toISOString();
   const totalSurtidos = Number(
     db
@@ -297,10 +318,12 @@ function mapCorte(row) {
   const efectivoEsperado = Number(row.Fondo_Inicial || 0) + Number(totales.EFECTIVO || 0);
   return {
     id: row.ID_Corte,
+    fecha: row.Fecha,
     apertura: row.Fecha_Hora_Apertura,
     cierre: row.Fecha_Hora_Cierre,
     fondoInicial: Number(row.Fondo_Inicial || 0),
     totalesPorMedio: totales,
+    conteoPorMedio: conteos,
     numPagos,
     totalVentas,
     totalSurtidos,
@@ -310,6 +333,160 @@ function mapCorte(row) {
       row.Efectivo_Contado === null || row.Efectivo_Contado === undefined
         ? null
         : Number(row.Efectivo_Contado),
+  };
+}
+
+function mapCorteHistorial(row, totalesPorMedio, conteoPorMedio, numPagos) {
+  const totalVentas = Number(row.Total_Ventas || 0);
+  const totalSurtidos = Number(row.Total_Surtidos || 0);
+  const efectivoEsperado =
+    Number(row.Fondo_Inicial || 0) + Number(totalesPorMedio.EFECTIVO || 0);
+  const efectivoContado =
+    row.Efectivo_Contado === null || row.Efectivo_Contado === undefined
+      ? null
+      : Number(row.Efectivo_Contado);
+  return {
+    id: row.ID_Corte,
+    fecha: row.Fecha,
+    apertura: row.Fecha_Hora_Apertura,
+    cierre: row.Fecha_Hora_Cierre,
+    fondoInicial: Number(row.Fondo_Inicial || 0),
+    totalesPorMedio,
+    conteoPorMedio,
+    numPagos,
+    totalVentas,
+    totalSurtidos,
+    saldo: totalVentas - totalSurtidos,
+    efectivoEsperado,
+    efectivoContado,
+    diferencia:
+      efectivoContado === null ? null : efectivoContado - efectivoEsperado,
+    usuario: row.Usuario_Nombre || '',
+  };
+}
+
+/** Lista los cortes cerrados, del más reciente al más antiguo. */
+function listarCortes(limite) {
+  const filasCorte = db
+    .prepare(`
+      SELECT c.*, u.Nombre_Completo AS Usuario_Nombre
+      FROM Corte_Caja c
+      LEFT JOIN Usuario u ON u.ID_Usuario = c.ID_Usuario
+      WHERE c.Estado = 'CERRADO'
+      ORDER BY c.Fecha_Hora_Apertura DESC, c.ID_Corte DESC
+      LIMIT ?
+    `)
+    .all(limite);
+  if (filasCorte.length === 0) return [];
+
+  const metodos = db
+    .prepare('SELECT Nombre FROM Metodo_Pago ORDER BY ID_Metodo_Pago')
+    .all()
+    .map((metodo) => metodo.Nombre);
+  const filasTotales = db
+    .prepare(`
+      SELECT c.ID_Corte, m.Nombre AS metodo, COUNT(v.ID_Venta) AS num,
+             COALESCE(SUM(v.Total), 0) AS total
+      FROM (
+        SELECT ID_Corte FROM Corte_Caja
+        WHERE Estado = 'CERRADO'
+        ORDER BY Fecha_Hora_Apertura DESC, ID_Corte DESC
+        LIMIT ?
+      ) c
+      LEFT JOIN Venta v ON v.ID_Corte = c.ID_Corte
+      LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+      GROUP BY c.ID_Corte, m.Nombre
+    `)
+    .all(limite);
+
+  const totalesPorCorte = new Map();
+  for (const fila of filasTotales) {
+    if (!fila.metodo) continue;
+    const actual = totalesPorCorte.get(fila.ID_Corte) || {
+      totales: {},
+      conteos: {},
+      numPagos: 0,
+    };
+    actual.totales[fila.metodo] = Number(fila.total || 0);
+    actual.conteos[fila.metodo] = Number(fila.num || 0);
+    actual.numPagos += Number(fila.num || 0);
+    totalesPorCorte.set(fila.ID_Corte, actual);
+  }
+
+  return filasCorte.map((row) => {
+    const datos = totalesPorCorte.get(row.ID_Corte) || {
+      totales: {},
+      conteos: {},
+      numPagos: 0,
+    };
+    const totales = Object.fromEntries(metodos.map((nombre) => [nombre, 0]));
+    for (const [metodo, total] of Object.entries(datos.totales)) {
+      totales[metodo] = total;
+    }
+    const conteos = Object.fromEntries(metodos.map((nombre) => [nombre, 0]));
+    for (const [metodo, num] of Object.entries(datos.conteos)) {
+      conteos[metodo] = num;
+    }
+    return mapCorteHistorial(row, totales, conteos, datos.numPagos);
+  });
+}
+
+/** Devuelve un corte con el detalle de todas sus ventas. */
+function detalleCorte(id) {
+  const row = db
+    .prepare(`
+      SELECT c.*, u.Nombre_Completo AS Usuario_Nombre
+      FROM Corte_Caja c
+      LEFT JOIN Usuario u ON u.ID_Usuario = c.ID_Usuario
+      WHERE c.ID_Corte = ?
+    `)
+    .get(id);
+  if (!row) throw new HttpError(404, 'Corte no encontrado');
+
+  const filasVenta = db
+    .prepare(`
+      SELECT v.ID_Venta, v.Fecha_Hora, v.Total, v.Concepto, v.ID_Metodo_Pago,
+             m.Nombre AS Metodo_Nombre,
+             dv.ID_Producto, dv.Cantidad, dv.Precio_Unitario,
+             p.Nombre AS Producto_Nombre
+      FROM Venta v
+      LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+      LEFT JOIN Detalle_Venta dv ON dv.ID_Venta = v.ID_Venta
+      LEFT JOIN Producto p ON p.ID_Producto = dv.ID_Producto
+      WHERE v.ID_Corte = ?
+      ORDER BY v.Fecha_Hora ASC, v.ID_Venta ASC, p.Nombre
+    `)
+    .all(id);
+
+  const ventas = new Map();
+  for (const fila of filasVenta) {
+    let venta = ventas.get(fila.ID_Venta);
+    if (!venta) {
+      venta = {
+        id: fila.ID_Venta,
+        folio: fila.ID_Venta,
+        fecha: fila.Fecha_Hora,
+        medioPago: fila.Metodo_Nombre || getMetodoNombre(fila.ID_Metodo_Pago),
+        concepto: fila.Concepto || 'VENTA',
+        total: Number(fila.Total || 0),
+        lineas: [],
+      };
+      ventas.set(fila.ID_Venta, venta);
+    }
+    if (fila.ID_Producto !== null && fila.ID_Producto !== undefined) {
+      venta.lineas.push({
+        productoId: fila.ID_Producto,
+        producto: fila.Producto_Nombre,
+        cantidad: fila.Cantidad,
+        precioUnitario: Number(fila.Precio_Unitario || 0),
+      });
+    }
+  }
+
+  return {
+    ...mapCorte(row),
+    usuario: row.Usuario_Nombre || '',
+    ventas: [...ventas.values()],
   };
 }
 
@@ -419,6 +596,52 @@ const server = http.createServer(async (req, res) => {
         throw new HttpError(401, 'Usuario o contraseña incorrectos');
       }
       return send(res, 200, mapUsuario(row));
+    }
+
+    if (method === 'POST' && path === '/api/auth/registro') {
+      limitarRegistro(req);
+      const body = await readJson(req);
+      const usuario = requireString(body.usuario, 'usuario', 30);
+      const contrasena = requireString(body.contrasena, 'contrasena', 100);
+      const nombreCompleto = requireString(
+        body.nombreCompleto,
+        'nombreCompleto',
+        100,
+      );
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(usuario)) {
+        throw new HttpError(
+          400,
+          'El usuario debe tener entre 3 y 30 caracteres: letras, números, punto, guion o guion bajo.',
+        );
+      }
+      if (contrasena.length < 6) {
+        throw new HttpError(400, 'La contraseña debe tener al menos 6 caracteres.');
+      }
+      const totalUsuarios = db
+        .prepare('SELECT COUNT(*) AS total FROM Usuario')
+        .get().total;
+      if (totalUsuarios >= MAX_CUENTAS) {
+        throw new HttpError(
+          429,
+          'La demo alcanzó el límite de cuentas. Usa una cuenta existente.',
+        );
+      }
+      const existente = db
+        .prepare('SELECT ID_Usuario FROM Usuario WHERE Nombre_Usuario = ?')
+        .get(usuario);
+      if (existente) {
+        throw new HttpError(409, 'Ese usuario ya existe. Elige otro nombre.');
+      }
+      const info = db
+        .prepare(`
+          INSERT INTO Usuario (Nombre_Usuario, Contrasena, Nombre_Completo, Rol)
+          VALUES (?, ?, ?, 'USUARIO')
+        `)
+        .run(usuario, hashPassword(contrasena), nombreCompleto);
+      const row = db
+        .prepare('SELECT * FROM Usuario WHERE ID_Usuario = ?')
+        .get(info.lastInsertRowid);
+      return send(res, 201, mapUsuario(row));
     }
 
     // -----------------------------------------------------------------------
@@ -893,6 +1116,22 @@ const server = http.createServer(async (req, res) => {
       `).run(usuarioId, fechaLocal(), ahora, Number(corte.Fondo_Inicial || 0));
       const actualizado = db.prepare('SELECT * FROM Corte_Caja WHERE ID_Corte = ?').get(corte.ID_Corte);
       return send(res, 200, { ...mapCorte(actualizado), usuarioId });
+    }
+
+    // -----------------------------------------------------------------------
+    // Historial de cortes
+    // -----------------------------------------------------------------------
+    if (method === 'GET' && path === '/api/cortes') {
+      const solicitado = Number(url.searchParams.get('limite') || 60);
+      const limite = Number.isFinite(solicitado)
+        ? Math.min(Math.max(Math.trunc(solicitado), 1), 100)
+        : 60;
+      return send(res, 200, listarCortes(limite));
+    }
+
+    const corteMatch = path.match(/^\/api\/cortes\/(\d+)$/);
+    if (method === 'GET' && corteMatch) {
+      return send(res, 200, detalleCorte(Number(corteMatch[1])));
     }
 
     // -----------------------------------------------------------------------

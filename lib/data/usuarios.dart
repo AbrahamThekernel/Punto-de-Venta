@@ -12,6 +12,7 @@ enum Permiso {
   inventario,
   ventas,
   corteCaja,
+  cortes,
   proveedores,
   reportes,
   pagos,
@@ -64,6 +65,8 @@ class Usuario {
   ///   y la administración de usuarios.
   /// - Usuario normal: solo los pagos y el corte de caja.
   bool puedeAcceder(Permiso permiso) {
+    // El historial de cortes es de solo lectura y está disponible para todos.
+    if (permiso == Permiso.cortes) return true;
     // Solo el superusuario puede agregar/administrar usuarios.
     if (permiso == Permiso.usuarios) return esSuperusuario;
     if (esSuperusuario) return true;

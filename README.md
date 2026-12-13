@@ -1,8 +1,9 @@
 # Punto de Venta — Inventario y caja
 
 Aplicación Flutter para pequeños comercios: control de inventario, ventas, cobros,
-proveedores, reportes y corte de caja. Los datos viven en una base SQLite
-administrada por una API REST incluida en `server/`.
+proveedores, reportes, corte de caja e historial de cortes con reporte PDF. Los
+datos viven en una base SQLite administrada por una API REST incluida en
+`server/`.
 
 La API puede correr en tu computadora o en un servidor público con HTTPS. Con la
 API desplegada, cualquier persona puede entrar desde cualquier red sin encender
@@ -11,15 +12,16 @@ la guía y el script de despliegue están en
 [cloudflare/README.md](cloudflare/README.md). También queda la alternativa de una
 VM con Docker en [deploy/oracle/README.md](deploy/oracle/README.md).
 
-- **Versión:** 1.0.3+4
+- **Versión:** 1.1.0+5
 - **Paquete Android:** `mx.utng.puntodeventa`
 - **Licencia:** GPL-3.0-or-later (ver [LICENSE](LICENSE))
 - **Plataformas:** Android (principal), web y escritorio
 
 > **Modo demostración.** El servidor puede arrancar con `DEMO_MODE=true` para
-> publicar una demo abierta: crea las cuentas `demo` y `demo.caja`, bloquea la
-> administración de usuarios y limita los intentos de acceso. En ese modo no se
-> crean las cuentas `admin`, `super`, `user` ni las simuladas.
+> publicar una demo abierta: crea las cuentas `demo` y `demo.caja`, permite crear
+> cuentas nuevas con rol `USUARIO`, bloquea la administración de usuarios y limita
+> los intentos de acceso y de registro. En ese modo no se crean las cuentas
+> `admin`, `super`, `user` ni las simuladas.
 
 ## Contenido
 
@@ -40,7 +42,9 @@ Si solo quieres probar la app, no necesitas instalar Node ni encender la API:
 
 - **API de demostración:** <https://punto-venta.punto-venta-api.workers.dev/api>
 - **Cuentas:** `demo` / `demo123` (administrador) y `demo.caja` / `demo123`
-  (cajero)
+  (cajero). También puedes crear tu propia cuenta con **CREAR CUENTA NUEVA**.
+- **Historial de cortes:** la demo incluye dos cortes cerrados de ejemplo para
+  probar **CORTES ANTERIORES** y la descarga del PDF.
 
 1. Descarga el APK desde **Releases** e instálalo.
 2. Entra con `demo` / `demo123`.
@@ -172,6 +176,7 @@ dispositivo, así que un APK publicado sirve en cualquier red sin recompilar.
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `POST` | `/api/auth/login` | Iniciar sesión |
+| `POST` | `/api/auth/registro` | Crear cuenta nueva (`USUARIO`) |
 | `GET/POST` | `/api/productos` | Listar/crear productos |
 | `PATCH` | `/api/productos/:id/stock-minimo` | Cambiar stock mínimo |
 | `POST` | `/api/productos/:id/baja` | Baja parcial o total |
@@ -187,6 +192,8 @@ dispositivo, así que un APK publicado sirve en cualquier red sin recompilar.
 | `PATCH` | `/api/caja/fondo` | Cambiar fondo inicial |
 | `POST` | `/api/caja/pagos` | Pago suelto |
 | `POST` | `/api/caja/cerrar` | Cerrar corte |
+| `GET` | `/api/cortes` | Cortes cerrados (historial) |
+| `GET` | `/api/cortes/:id` | Corte con sus ventas y productos |
 | `GET` | `/api/reportes?periodo=NOVIEMBRE` | Reporte mensual |
 
 ## 5. Compilar y firmar
@@ -228,13 +235,15 @@ flutter analyze
 flutter test
 ```
 
-Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión.
-`docs/evidencias/compilacion.txt` conserva una salida de referencia.
+Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión; las
+pruebas de modelo cubren la lectura del historial de cortes (totales, arqueo y
+ventas con productos). `docs/evidencias/compilacion.txt` conserva una salida de
+referencia.
 
 ## 7. Publicación
 
 - **GitHub Releases:** ya está publicado
-  <https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.0.3> con
+  <https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.1.0> con
   el APK firmado, su SHA-256 y los PDF de evidencias. Para futuras versiones,
   adjunta el APK y las notas de `CHANGELOG.md`; el APK no se versiona en git.
   Compílalo con `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo
@@ -268,6 +277,14 @@ Instrucciones detalladas en [PUBLISHING.md](PUBLISHING.md),
 | Ventas | Pagos |
 | --- | --- |
 | ![Ventas](screenshots/image-7.png) | ![Pagos](screenshots/image-12.png) |
+
+| Registro de cuenta | Cortes anteriores |
+| --- | --- |
+| ![Registro](docs/evidencias/capturas/registro.png) | ![Cortes](docs/evidencias/capturas/cortes.png) |
+
+| Detalle del corte y PDF | Pagos |
+| --- | --- |
+| ![Detalle del corte](docs/evidencias/capturas/corte_detalle.png) | ![Pagos](screenshots/image-12.png) |
 
 Más capturas en `screenshots/`.
 

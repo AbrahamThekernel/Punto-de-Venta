@@ -1,29 +1,33 @@
-﻿Evidencia de compilación y pruebas — Punto de Venta 1.0.3+4
-Fecha: 2026-12-10
+﻿Evidencia de compilación y pruebas — Punto de Venta 1.1.0+5
+Fecha: 2026-12-13
 Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
 
 1) Análisis estático
    flutter analyze  ->  No issues found!
 
 2) Pruebas automatizadas
-   flutter test     ->  All tests passed! (+1)
+   flutter test     ->  All tests passed! (+4)
+   Incluye pruebas del historial de cortes y del detalle de ventas.
 
 3) Compilación de release
    flutter build apk --release \
      --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api
    ->  build/app/outputs/flutter-apk/app-release.apk
+   flutter build web --release --base-href / \
+     --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api
+   ->  build/web
 
 4) Datos del APK
-   Artefacto: dist/punto_de_venta-1.0.3.apk
-   Tamaño: 55767283 bytes (55.8 MB)
+   Artefacto: dist/punto_de_venta-1.1.0.apk
+   Tamaño: 56259683 bytes (56.3 MB)
    Paquete: mx.utng.puntodeventa
-   versionName: 1.0.3   versionCode: 4
+   versionName: 1.1.0   versionCode: 5
    minSdkVersion: 24    targetSdkVersion: 36
 
 5) Firma
    Certificado: CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX
    SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5
-   SHA-256 del APK: cbb6a17be0fc7670d5ec2e061755fd8b4c3f12bface290b609ee481949f32ead
+   SHA-256 del APK: 94d7ace9f3694ef6122b6c699dcf6b65bc16b239ef6314c3cdc3f5c61dcb3b6f
 
 6) Build sin keystore (ruta de F-Droid / CI)
    gradlew :app:assembleRelease sin android/key.properties  ->  BUILD SUCCESSFUL
@@ -34,5 +38,6 @@ Entorno: Flutter 3.47.2 · Dart 3.13.2 · Android SDK 36 · JDK 17
 
 8) Servidor de la demo pública
    URL incluida en el APK: https://punto-venta.punto-venta-api.workers.dev/api
-   Modo: DEMO_MODE=true (cuentas demo y demo.caja, sin admin/super/user)
+   Modo: DEMO_MODE=true (cuentas demo y demo.caja, autorregistro con rol USUARIO)
+   Historial: dos cortes cerrados de ejemplo con ventas para CORTES ANTERIORES y PDF
    Despliegue: cloudflare/ (Cloudflare Workers + D1)

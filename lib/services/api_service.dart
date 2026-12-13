@@ -270,6 +270,24 @@ class ApiService {
     return _map(data);
   }
 
+  /// Crea una cuenta nueva con rol USUARIO y devuelve el usuario creado.
+  Future<Map<String, dynamic>> registrarUsuario({
+    required String usuario,
+    required String contrasena,
+    required String nombreCompleto,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/auth/registro',
+      body: {
+        'usuario': usuario,
+        'contrasena': contrasena,
+        'nombreCompleto': nombreCompleto,
+      },
+    );
+    return _map(data);
+  }
+
   // ---------------------------------------------------------------------------
   // Usuarios (solo superusuario)
   // ---------------------------------------------------------------------------
@@ -538,6 +556,19 @@ class ApiService {
       body: {'usuarioId': usuarioId, 'efectivoContado': efectivoContado},
     );
     return _map(data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Historial de cortes
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getCortes({int limite = 60}) async {
+    return _list(
+      await _request('GET', '/cortes', query: {'limite': '$limite'}),
+    );
+  }
+
+  Future<Map<String, dynamic>> getCorte(int corteId) async {
+    return _map(await _request('GET', '/cortes/$corteId'));
   }
 
   // ---------------------------------------------------------------------------

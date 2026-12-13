@@ -4,6 +4,27 @@ Todas las versiones notables de Punto de Venta. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 versionado semántico.
 
+## [1.1.0+5] — 2026-12-13
+
+### Añadido
+- **Registro de cuentas desde el inicio de sesión.** La pantalla de acceso ahora
+  tiene **CREAR CUENTA NUEVA**; la cuenta nace con rol `USUARIO`, valida usuario
+  y contraseña y entra directo a la app.
+- **Cortes anteriores.** Nuevo módulo con la lista de cortes cerrados, resumen de
+  ventas, surtidos, saldo y arqueo, y el detalle de cada venta con productos,
+  cantidades y precios.
+- **Reporte PDF por corte.** Cada corte se puede descargar como PDF con resumen,
+  ventas por medio de pago, arqueo y todas sus ventas.
+- Endpoints `POST /api/auth/registro`, `GET /api/cortes` y
+  `GET /api/cortes/:id` en la API local (Node) y en el Worker.
+- La demo pública siembra dos cortes cerrados de ejemplo para mostrar el
+  historial desde el primer uso.
+- Pruebas de modelo para el historial y ampliación de la prueba de humo.
+
+### Cambiado
+- El permiso **CORTES ANTERIORES** está disponible para todos los roles.
+- El historial ordena los cortes por fecha de apertura (el más reciente primero).
+
 ## [1.0.3+4] — 2026-12-07
 
 ### Añadido

@@ -5,8 +5,10 @@ Es el mismo contrato que `server/src/index.js` (Node), pero con:
 
 - Consultas asíncronas a **D1** (SQLite administrado por Cloudflare).
 - Contraseñas con **PBKDF2-SHA256** vía Web Crypto.
-- Esquema y datos de ejemplo creados solos en la primera petición.
-- Modo demo (`DEMO_MODE=true`) con las cuentas `demo` y `demo.caja`.
+- Esquema y datos de ejemplo creados solos en la primera petición; la demo
+  incluye dos cortes cerrados con ventas para el historial.
+- Modo demo (`DEMO_MODE=true`) con las cuentas `demo` y `demo.caja` y
+  autorregistro de cuentas `USUARIO`.
 
 El plan gratuito de Cloudflare no pide tarjeta y alcanza de sobra para una demo
 (100 000 peticiones al día en Workers y 5 millones de filas leídas al día en D1).
@@ -15,7 +17,9 @@ El plan gratuito de Cloudflare no pide tarjeta y alcanza de sobra para una demo
 
 - API: <https://punto-venta.punto-venta-api.workers.dev/api>
 - Salud: <https://punto-venta.punto-venta-api.workers.dev/api/health>
-- Cuentas: `demo` / `demo123` (administrador) y `demo.caja` / `demo123` (cajero)
+- Cuentas: `demo` / `demo123` (administrador) y `demo.caja` / `demo123` (cajero).
+  También puedes crear una cuenta nueva con **CREAR CUENTA NUEVA**; nace con rol
+  `USUARIO` y acceso a pagos, corte de caja e historial de cortes.
 
 ---
 
@@ -134,7 +138,8 @@ node pruebas.mjs https://punto-venta-api.TU-SUBDOMINIO.workers.dev
 ```
 
 La prueba revisa salud, CORS, login demo, catálogo, surtido, venta, caja,
-reporte y el bloqueo de la administración de usuarios.
+historial de cortes, reporte y el bloqueo de la administración de usuarios.
+Añade `--registro` para probar también el autorregistro (deja una cuenta creada).
 
 ## 8. Apuntar la app a la API publicada
 
@@ -161,6 +166,10 @@ En modo demo:
   volumen anterior, sus contraseñas se invalidan.
 - `GET/POST /api/usuarios` responde **403**: nadie puede administrar usuarios.
 - El login está limitado a **20 intentos por minuto por IP** (responde 429).
+- El autorregistro está limitado a **10 cuentas por minuto por IP** y a **300
+  cuentas** en total (responde 429 al llegar al límite).
+- Si la base está vacía, se crean dos cortes cerrados de ejemplo con ventas para
+  que **CORTES ANTERIORES** y el PDF se puedan probar desde el primer uso.
 
 ## Operación
 
@@ -173,7 +182,8 @@ En modo demo:
 | Borrar la base | `npx wrangler d1 delete punto-venta-db` |
 
 Después de reiniciar los datos, la siguiente petición vuelve a sembrar cuentas,
-métodos de pago, proveedores y productos de ejemplo.
+métodos de pago, proveedores, productos de ejemplo y los dos cortes cerrados de
+la demo.
 
 ## Notas
 

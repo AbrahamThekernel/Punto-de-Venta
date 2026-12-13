@@ -501,9 +501,9 @@ meta_rows = [
     ("Grupo", ""),
     ("Compañero o compañera", ""),
     ("Nombre de la aplicación", "Punto de Venta — Sistema de Gestión de Inventario"),
-    ("Versión distribuida", "1.0.3+4 (APK firmado y compilación web)"),
+    ("Versión distribuida", "1.1.0+5 (APK firmado y compilación web)"),
     ("Repositorio", "https://github.com/AbrahamThekernel/Punto-de-Venta"),
-    ("Fecha", "07 de diciembre de 2026"),
+    ("Fecha", "13 de diciembre de 2026"),
 ]
 for k, v in meta_rows:
     row = meta.add_row()
@@ -571,7 +571,7 @@ callout("**Cómo leer este documento.** La primera parte cubre la ficha de distr
         "`docs/resultados_20_usuarios.csv`.", "info", 9)
 
 h3("Resumen ejecutivo")
-p("La versión **1.0.3+4** de Punto de Venta compila sin incidencias, pasa la prueba automatizada y "
+p("La versión **1.1.0+5** de Punto de Venta compila sin incidencias, pasa la prueba automatizada y "
   "genera un APK firmado y una compilación web. La ficha de distribución describe solo funciones "
   "implementadas y la revisión de seguridad confirma que el keystore y la base de datos quedan "
   "fuera de Git. Con 20 registros de prueba, el 83 % de las tareas se completó sin ayuda y el "
@@ -590,7 +590,8 @@ add_table(
     [["Modalidad", "Individual o en pareja, según la inscripción del grupo."],
      ["Opción de distribución", "GitHub Releases (APK firmado) + web estática publicada en Cloudflare."],
      ["Usuarios de prueba", "`admin/admin` · `super/super` · `user/user`"],
-     ["Demo pública", "`demo` y `demo.caja`, con la contraseña definida en `DEMO_PASSWORD`"],
+     ["Demo pública", "`demo` y `demo.caja`, con la contraseña definida en `DEMO_PASSWORD`; autorregistro abierto con rol `USUARIO`"],
+     ["Historial", "Cortes cerrados con ventas, productos y descarga de PDF"],
      ["Datos simulados", "`simulado.caja` · `simulado.admin` · `simulado.super` (contraseña `simulado123`)"],
      ["Instrumentos", "5 tareas, cuestionario de 10 criterios y registro anónimo U01–U20."]],
     [4.4, 13.0], font=8.8, header_font=8.8,
@@ -611,21 +612,24 @@ add_table(
         ["**Repositorio**", "https://github.com/AbrahamThekernel/Punto-de-Venta"],
         ["**Ruta de distribución**", "GitHub Releases (APK) y web en Cloudflare. La API pública corre en Cloudflare Workers + D1 con HTTPS."],
         ["**Enlace de descarga o acceso**", "Repositorio y releases: https://github.com/AbrahamThekernel/Punto-de-Venta/releases · Web: https://punto-venta-web.punto-venta-api.workers.dev/"],
-        ["**Fecha**", "10/12/2026"],
-        ["**Versión distribuida**", "1.0.3+4 · ApplicationId `mx.utng.puntodeventa`"],
+        ["**Fecha**", "13/12/2026"],
+        ["**Versión distribuida**", "1.1.0+5 · ApplicationId `mx.utng.puntodeventa`"],
     ],
     [4.6, 12.8], font=9, header_font=9,
 )
 
 h3("1.1 Qué hace la aplicación")
 p("**Punto de Venta** es una aplicación Flutter para pequeños comercios que concentra el "
-  "inventario, las ventas, los cobros, el corte de caja, los proveedores y los reportes. La "
+  "inventario, las ventas, los cobros, el corte de caja, los proveedores, los reportes y el "
+  "historial de cortes con reporte PDF. La "
   "interfaz se comunica con una API REST desarrollada en Node.js que guarda la información en "
   "SQLite. La demo pública usa una versión equivalente de esa API en **Cloudflare Workers + D1**, "
-  "con el mismo contrato y HTTPS. El sistema maneja tres roles: **USUARIO** (pagos y corte de caja), "
+  "con el mismo contrato y HTTPS. El sistema maneja tres roles: **USUARIO** (pagos, corte de caja e "
+  "historial), "
   "**ADMINISTRADOR** (inventario, ventas, proveedores, pagos y corte) y **SUPERUSUARIO** "
-  "(todas las funciones, incluidos reportes y usuarios).")
-p("La versión distribuida es la **1.0.3+4**. Se entrega como APK firmado para Android y como "
+  "(todas las funciones, incluidos reportes y usuarios). Cualquier persona puede crear una cuenta "
+  "nueva desde el inicio de sesión; la cuenta nace con rol `USUARIO`.")
+p("La versión distribuida es la **1.1.0+5**. Se entrega como APK firmado para Android y como "
   "compilación web publicada en Cloudflare. El APK publicado apunta a la demo pública con HTTPS en "
   "`https://punto-venta.punto-venta-api.workers.dev/api`, así que permite iniciar sesión desde cualquier red "
   "sin encender la API; la interfaz evaluada con usuarios es la misma de la 1.0.2+3. Para "
@@ -652,6 +656,8 @@ for txt in [
     "**Ventas:** búsqueda de productos, carrito con cantidades, cálculo de total, descuento automático de existencias e historial con folio.",
     "**Pagos:** efectivo (con cálculo de cambio), tarjeta (débito/crédito), cartera digital y transferencia con referencia.",
     "**Corte de caja:** fondo inicial, ventas por medio de pago, efectivo esperado, arqueo, sobrante/faltante y cierre del turno.",
+    "**Historial de cortes:** lista de cortes cerrados, resumen de ventas y arqueo, detalle de cada venta con productos, cantidades y precios, y descarga del reporte en PDF.",
+    "**Registro de cuentas:** alta desde el inicio de sesión con rol `USUARIO`, validación de datos y acceso inmediato.",
     "**Proveedores:** catálogo de marcas, compras (surtidos), detalle de productos, costos y edición.",
     "**Reportes:** resumen mensual de ventas, surtidos, saldo y productos más vendidos.",
     "**Usuarios y roles:** alta de usuarios solo para superusuario; accesos diferenciados por rol.",
@@ -667,10 +673,10 @@ add_table(
     [
         ["**Título**", "**Punto de Venta — Inventario y caja**"],
         ["**Descripción corta**", "Controla inventario, ventas, pagos y corte de caja desde una sola aplicación."],
-        ["**Descripción larga**", "Punto de Venta es una aplicación para pequeños comercios que necesitan registrar sus productos, vender, cobrar y saber cuánto dinero debería haber en caja. Permite buscar productos, calcular totales, cobrar en efectivo, tarjeta, cartera digital o transferencia, descontar existencias y consultar reportes. También administra proveedores, compras, bajas de inventario y usuarios con distintos niveles de acceso. La información se guarda en una base de datos SQLite a través de una API propia, por lo que el negocio conserva el control de sus datos. Es una herramienta de apoyo operativo; no sustituye la revisión fiscal ni la supervisión del responsable del negocio."],
+        ["**Descripción larga**", "Punto de Venta es una aplicación para pequeños comercios que necesitan registrar sus productos, vender, cobrar y saber cuánto dinero debería haber en caja. Permite buscar productos, calcular totales, cobrar en efectivo, tarjeta, cartera digital o transferencia, descontar existencias y consultar reportes. También administra proveedores, compras, bajas de inventario y usuarios con distintos niveles de acceso. El historial de cortes muestra las ventas de cada turno con productos, cantidades y precios, y permite descargar el reporte en PDF. La información se guarda en una base de datos SQLite a través de una API propia, por lo que el negocio conserva el control de sus datos. Es una herramienta de apoyo operativo; no sustituye la revisión fiscal ni la supervisión del responsable del negocio."],
         ["**Categoría**", "Negocios / Productividad"],
         ["**Público**", "Pequeños comercios, abarrotes, papelerías, tiendas de conveniencia y negocios con uno o varios puntos de venta."],
-        ["**Funciones**", "Inventario, ventas, pagos, corte de caja, proveedores, reportes y usuarios."],
+        ["**Funciones**", "Inventario, ventas, pagos, corte de caja, historial de cortes con PDF, proveedores, reportes, usuarios y registro de cuentas."],
         ["**Requisitos**", "Android 5.0 o superior, o navegador moderno. La API debe ser accesible desde el dispositivo; en producción debe usar HTTPS."],
         ["**Privacidad**", "La app no incluye anuncios ni analítica de terceros. Los datos de operación se guardan en la base SQLite del servidor configurado. Para la demostración se usan usuarios y productos simulados, sin información personal real. En producción se deben cambiar las contraseñas de ejemplo, usar HTTPS y definir una política de privacidad y respaldo."],
         ["**Contacto**", "[Correo institucional o del equipo]"],
@@ -679,14 +685,14 @@ add_table(
     [3.8, 13.6], font=8.8, header_font=8.8,
 )
 callout("**Coherencia con la versión real.** La ficha describe únicamente funciones implementadas "
-        "en la versión 1.0.3+4. El APK publicado apunta a la demo pública con HTTPS "
+        "en la versión 1.1.0+5. El APK publicado apunta a la demo pública con HTTPS "
         "(`https://punto-venta.punto-venta-api.workers.dev/api`); la web publicada necesita esa misma API "
         "en un servicio aparte, porque un sitio estático no proporciona base de datos. Las contraseñas y usuarios "
         "que aparecen en las capturas son datos simulados de demostración.", "info", 8.8)
 
 h3("2.1 Texto sugerido para la tienda")
 p("El siguiente texto puede copiarse directamente en la ficha de GitHub Releases, en una "
-  "publicación o en la descripción de la app. Mantiene el mismo alcance que la versión 1.0.3+4.",
+  "publicación o en la descripción de la app. Mantiene el mismo alcance que la versión 1.1.0+5.",
   9.5, color=GRAY)
 
 box = doc.add_table(rows=1, cols=1)
@@ -703,6 +709,8 @@ lines = [
     ("•  Vender y cobrar en efectivo, tarjeta, cartera digital o transferencia.", False),
     ("•  Calcular el cambio y descontar existencias automáticamente.", False),
     ("•  Hacer el corte de caja y saber cuánto efectivo debería haber.", False),
+    ("•  Consultar cortes anteriores y descargar cada reporte en PDF.", False),
+    ("•  Crear una cuenta nueva desde el inicio de sesión.", False),
     ("•  Administrar proveedores, compras y reportes de ventas.", False),
     ("", False),
     ("Los datos se guardan en el servidor SQLite del negocio. Sin anuncios ni rastreadores de terceros.", False),
@@ -723,12 +731,14 @@ doc.add_paragraph().paragraph_format.line_spacing = Pt(4)
 
 h3("2.2 Capturas de la aplicación", page_break=True)
 shots = [
-    ("login.png", "Inicio de sesión con usuario y contraseña."),
+    ("login.png", "Inicio de sesión con usuario, contraseña y acceso al registro."),
+    ("registro.png", "Crear cuenta nueva con rol USUARIO desde el inicio."),
     ("home.png", "Menú principal según el rol del usuario."),
     ("inventario.png", "Inventario con alertas de stock y acciones."),
-    ("pagos.png", "Selección del medio de pago y total a cobrar."),
+    ("cortes.png", "Historial de cortes cerrados con ventas y saldo."),
+    ("corte_detalle.png", "Detalle del corte: ventas, productos, precios y PDF."),
 ]
-grid = doc.add_table(rows=2, cols=2)
+grid = doc.add_table(rows=3, cols=2)
 grid.alignment = WD_TABLE_ALIGNMENT.CENTER
 for i, (name, cap) in enumerate(shots):
     cell = grid.rows[i // 2].cells[i % 2]
@@ -763,13 +773,13 @@ add_table(
     ["N.º", "Evidencia", "Qué muestra", "Enlace o archivo", "Estado"],
     [
         ["1", "Compilación exitosa", "Comandos y salida de análisis, pruebas y compilación.", "`docs/evidencias/compilacion.txt` · `flutter analyze` y `flutter test`", "Verificado"],
-        ["2", "Paquete o sitio generado", "APK firmado y carpeta web compilada.", "`dist/punto_de_venta-1.0.3.apk` (55.8 MB) · `dist/web/`", "Verificado"],
+        ["2", "Paquete o sitio generado", "APK firmado y carpeta web compilada.", "`dist/punto_de_venta-1.1.0.apk` (56.3 MB) · `dist/web/`", "Verificado"],
         ["3", "Prueba de instalación o apertura", "Apertura en escritorio y emulador; capturas de pantallas reales.", "`docs/evidencias/capturas/` · `screenshots/`", "Verificado"],
-        ["4", "Enlace de distribución probado", "Release v1.0.3 con APK, hash y PDF; web publicada en Cloudflare.", "https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.0.3 · https://punto-venta-web.punto-venta-api.workers.dev/", "Verificado"],
+        ["4", "Enlace de distribución probado", "Release v1.1.0 con APK, hash y PDF; web publicada en Cloudflare.", "https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.1.0 · https://punto-venta-web.punto-venta-api.workers.dev/", "Verificado"],
         ["5", "README del repositorio", "Instrucciones de API, app, usuarios de prueba, endpoints y publicación.", "`README.md` · `PUBLISHING.md`", "Verificado"],
         ["6", ".gitignore y revisión de seguridad", "Firma y base de datos fuera del control de versiones; sin secretos en el código.", "`android/.gitignore` · `.gitignore`", "Verificado"],
         ["7", "Ficha de distribución", "Título, descripciones, categoría, capturas y privacidad.", "Sección 2 de este documento", "Verificado"],
-        ["8", "Capturas de la app funcionando", "Pantallas actuales de login, menú, inventario y pagos.", "`screenshots/image-1.png` … `image-16.png`", "Verificado"],
+        ["8", "Capturas de la app funcionando", "Pantallas actuales de login, registro, menú, inventario, cortes y detalle con PDF.", "`docs/evidencias/capturas/` · `screenshots/image-1.png` … `image-16.png`", "Verificado"],
         ["9", "Registro de pruebas con usuarios", "20 registros anónimos, tareas, calificaciones y análisis.", "`docs/resultados_20_usuarios.csv` · sección 7", "Simulado de ejemplo"],
     ],
     [0.9, 3.0, 4.4, 6.1, 3.0], font=8, header_font=8, align={0: WD_ALIGN_PARAGRAPH.CENTER, 4: WD_ALIGN_PARAGRAPH.CENTER},
@@ -784,20 +794,20 @@ code.paragraph_format.left_indent = Cm(0.1)
 shade_paragraph(code, "0B2545")
 for line in [
     "flutter analyze  ->  No issues found! (ran in 12.2s)",
-    "flutter test     ->  00:03 +1: All tests passed!",
-    "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/punto_de_venta-1.0.3.apk",
+    "flutter test     ->  00:08 +4: All tests passed!",
+    "flutter build apk --release --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/punto_de_venta-1.1.0.apk",
     "flutter build web --release --base-href / --dart-define=API_URL=https://punto-venta.punto-venta-api.workers.dev/api  ->  dist/web/",
     "",
     "APK firmado:",
     "  CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo, ST=Guanajuato, C=MX",
     "  SHA-256 del certificado: 68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5",
-    "  SHA-256 del APK: cbb6a17be0fc7670d5ec2e061755fd8b4c3f12bface290b609ee481949f32ead",
+    "  SHA-256 del APK: 94d7ace9f3694ef6122b6c699dcf6b65bc16b239ef6314c3cdc3f5c61dcb3b6f",
 ]:
     run = code.add_run(("  " + line if line else "") + "\n")
     run.font.name = "Consolas"
     run.font.size = Pt(8)
     run.font.color.rgb = RGBColor(0xE9, 0xF7, 0xFC)
-p("El APK y la web están publicados: el release v1.0.3 incluye el APK, su hash SHA-256 y los PDF de "
+p("El APK y la web están publicados: el release v1.1.0 incluye el APK, su hash SHA-256 y los PDF de "
   "evidencias, y la web está en Cloudflare. GitHub Pages queda como alternativa si el propietario "
   "del repositorio activa Pages en la configuración.", 8.4, color=GRAY)
 
@@ -1229,7 +1239,7 @@ add_table(
      ["`docs/evidencias/compilacion.txt`", "Salida de análisis, pruebas, compilación y datos de firma del APK."],
      ["`docs/evidencias/exito_por_tarea.png`", "Gráfica de éxito sin ayuda por tarea."],
      ["`docs/evidencias/promedio_criterios.png`", "Gráfica de promedios del cuestionario final."],
-     ["`dist/punto_de_venta-1.0.3.apk`", "APK firmado para instalación directa en Android."],
+     ["`dist/punto_de_venta-1.1.0.apk`", "APK firmado para instalación directa en Android."],
      ["`dist/web/`", "Compilación web publicada en Cloudflare (la API se sirve aparte)."],
      ["`README.md` y `PUBLISHING.md`", "Instrucciones de ejecución, API, usuarios de prueba y publicación."]],
     [6.2, 11.2], font=8.8, header_font=8.8,
@@ -1268,7 +1278,7 @@ h3("A.2 Criterios de la rúbrica y evidencia")
 add_table(
     ["Criterio (2 pts)", "Cómo se cubre en este documento"],
     [["Compilación y paquete funcional", "APK firmado y web compilada; `flutter analyze` y `flutter test` sin errores (sección 3)."],
-     ["Distribución en la opción elegida", "GitHub Releases y web publicados (release v1.0.3 y Cloudflare); GitHub Pages queda como alternativa (sección 3)."],
+     ["Distribución en la opción elegida", "GitHub Releases y web publicados (release v1.1.0 y Cloudflare); GitHub Pages queda como alternativa (sección 3)."],
      ["Ficha de distribución", "Título, descripciones, categoría, capturas y privacidad (sección 2)."],
      ["Seguridad del repositorio", "Keystore y base de datos fuera de Git; capturas sin datos personales (sección 4)."],
      ["Pruebas con al menos 3 usuarios, mejora y reflexión", "Registro de 20 personas, hallazgos, mejora aplicada y reflexión (secciones 7–9)."]],

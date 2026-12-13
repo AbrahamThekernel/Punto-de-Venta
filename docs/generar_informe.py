@@ -295,7 +295,7 @@ para("Técnico Superior Universitario · Desarrollo de Aplicaciones Móviles", 7
      align=WD_ALIGN_PARAGRAPH.CENTER, after=8, line=1.0)
 para("Informe de pruebas de usabilidad con 20 usuarios", 17, True, color=NAVY,
      align=WD_ALIGN_PARAGRAPH.CENTER, after=2, line=1.02)
-para("Punto de Venta — Sistema de Gestión de Inventario · Versión 1.0.3+4", 10, color=BLUE,
+para("Punto de Venta — Sistema de Gestión de Inventario · Versión 1.1.0+5", 10, color=BLUE,
      align=WD_ALIGN_PARAGRAPH.CENTER, after=8)
 
 meta = doc.add_table(rows=2, cols=4)
@@ -303,7 +303,7 @@ meta.alignment = WD_TABLE_ALIGNMENT.CENTER
 table_borders(meta, "D5E3EC")
 cell_margins(meta, 30, 30, 70, 70)
 meta_vals = [("Nombre completo:", ""), ("Matrícula:", ""),
-             ("Grupo:", ""), ("Fecha:", "07/12/2026")]
+             ("Grupo:", ""), ("Fecha:", "13/12/2026")]
 for idx, (k, v) in enumerate(meta_vals):
     c = meta.rows[idx // 2].cells[(idx % 2) * 2]
     c.text = ""
