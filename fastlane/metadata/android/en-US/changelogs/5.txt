@@ -1,0 +1,6 @@
+Registration and past cash-register cuts.
+
+• Create your account from the login screen; it starts with USER permissions.
+• New PAST CUTS module with each shift's sales, products, quantities and prices.
+• Download each cut report as a PDF.
+• The public demo includes two sample closed cuts.

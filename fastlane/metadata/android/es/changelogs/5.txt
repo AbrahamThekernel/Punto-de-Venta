@@ -1,0 +1,6 @@
+Registro y cortes anteriores.
+
+• Crea tu cuenta desde la pantalla de inicio de sesión; entra con permisos de USUARIO.
+• Nuevo módulo CORTES ANTERIORES con ventas, productos, cantidades y precios de cada turno.
+• Descarga el reporte de cada corte en PDF.
+• La demo pública incluye dos cortes cerrados de ejemplo.

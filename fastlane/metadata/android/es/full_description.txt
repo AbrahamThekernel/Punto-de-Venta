@@ -5,6 +5,8 @@ Lo que puedes hacer:
 • Registrar ventas y cobrar en efectivo, tarjeta, cartera digital o transferencia.
 • Calcular el cambio automáticamente y descontar existencias al vender.
 • Hacer el corte de caja: fondo inicial, pagos y cierre del turno.
+• Consultar cortes anteriores con sus ventas, productos y precios, y descargar cada reporte en PDF.
+• Crear una cuenta nueva desde el inicio de sesión.
 • Administrar proveedores y compras.
 • Consultar reportes de ventas por periodo.
 

@@ -5,6 +5,8 @@ What you can do:
 • Record sales and charge in cash, card, digital wallet or bank transfer.
 • Calculate change automatically and discount stock after each sale.
 • Run the cash register: opening float, payments and end-of-shift close.
+• Browse past cash-register cuts with their sales, products and prices, and download each report as a PDF.
+• Create a new account from the login screen.
 • Manage suppliers and purchase orders.
 • Check sales reports by period.
 
