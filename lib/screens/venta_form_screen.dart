@@ -187,48 +187,41 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
   Widget build(BuildContext context) {
     final productos = _productosFiltrados;
     final haySeleccion = _cantidades.isNotEmpty;
-    // NUEVO: colores del modo oscuro para los textos de la lista.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'NUEVA VENTA'),
+            ScreenHeader(
+              title: 'NUEVA VENTA',
+              subtitle: 'Busca productos, elige cantidades y paga',
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              // NUEVO: barra de búsqueda conectada directamente al inventario.
-              child: TextField(
+              child: AppTextField(
                 controller: _busqueda,
-                textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Buscar producto en inventario...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _busqueda.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Limpiar búsqueda',
-                          onPressed: () {
-                            _busqueda.clear();
-                            setState(() {});
-                          },
-                          icon: const Icon(Icons.close),
-                        ),
+                label: 'Buscar producto en inventario',
+                hint: 'Ej: agua, tarjeta, ana…',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _busqueda.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Limpiar búsqueda',
+                        onPressed: () {
+                          _busqueda.clear();
+                          setState(() {});
+                        },
+                        icon: const Icon(Icons.close),
+                      ),
                 ),
               ),
-            ),
             Expanded(
               child: productos.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No hay productos que coincidan con la búsqueda.',
-                        style: TextStyle(
-                          color: isDark
-                              ? AppColors.paleBlue
-                              : AppColors.textMuted,
-                        ),
-                      ),
+                  ? EmptyState(
+                      icon: Icons.inventory_outlined,
+                      title: 'No hay productos disponibles',
+                      subtitle:
+                          'No hay productos con existencias que coincidan con la búsqueda.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -241,20 +234,20 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(
                             producto.nombre,
-                            style: TextStyle(
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : AppColors.navy,
+                              color: AppColors.navy,
                             ),
                           ),
                           subtitle: Text(
                             '${producto.marca} · '
                             '${formatearMoneda(producto.precio)} · '
                             '${producto.cantidad} pz disponibles',
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppColors.paleBlue
-                                  : AppColors.textMuted,
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
                               fontSize: 12,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                           trailing: Row(
@@ -267,9 +260,7 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                     : () => _quitar(producto),
                                 icon: Icon(
                                   Icons.remove_circle_outline,
-                                  color: isDark
-                                      ? AppColors.paleBlue
-                                      : AppColors.blue,
+                                  color: AppColors.blue,
                                 ),
                               ),
                               SizedBox(
@@ -277,11 +268,10 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                 child: Text(
                                   '$cantidad',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
+                                  style: const TextStyle(
+                                    fontFamily: 'Roboto',
                                     fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? Colors.white
-                                        : AppColors.navy,
+                                    color: AppColors.navy,
                                   ),
                                 ),
                               ),
@@ -292,9 +282,7 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
                                     : () => _agregar(producto),
                                 icon: Icon(
                                   Icons.add_circle_outline,
-                                  color: isDark
-                                      ? AppColors.paleBlue
-                                      : AppColors.blue,
+                                  color: AppColors.blue,
                                 ),
                               ),
                             ],
@@ -312,88 +300,47 @@ class _VentaFormScreenState extends State<VentaFormScreen> {
 
   // NUEVO: barra inferior con el total a pagar y el botón de pago.
   Widget _buildTotal(bool haySeleccion) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TOTAL A PAGAR',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: isDark
-                            ? AppColors.paleBlue
-                            : AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      formatearMoneda(_total),
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : AppColors.navy,
-                      ),
-                    ),
-                    // MEJORA U4: aclara por qué PAGAR está deshabilitado
-                    // cuando todavía no se agregó ningún producto.
-                    if (!haySeleccion)
-                      Text(
-                        'Agregue al menos un producto para continuar.',
-                        style: TextStyle(
-                          color: isDark
-                              ? AppColors.paleBlue
-                              : AppColors.textMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                  ],
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BottomTotalsBar(
+          label: 'TOTAL A PAGAR',
+          value: formatearMoneda(_total),
+          color: AppColors.blue,
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: haySeleccion && !_procesando ? _pagar : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.blue,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-              // NUEVO: botón de pago en azul leve #48CAE4 con brillo.
-              ElevatedButton(
-                onPressed: haySeleccion && !_procesando ? _pagar : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF48CAE4),
-                  // CAMBIO: en modo oscuro el texto del botón azul es negro.
-                  foregroundColor: isDark ? Colors.black : AppColors.navy,
-                  disabledBackgroundColor: AppColors.border,
-                  elevation: 8,
-                  shadowColor: const Color(0xFF48CAE4),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 34,
-                    vertical: 16,
+            ),
+            child: _procesando
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'PAGAR',
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _procesando
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('PAGAR'),
-              ),
-            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

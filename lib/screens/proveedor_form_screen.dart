@@ -420,7 +420,10 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'PROVEEDORES'),
+            ScreenHeader(
+              title: 'PROVEEDORES',
+              subtitle: 'Compra de productos y gestión de proveedores',
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
@@ -452,24 +455,18 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                             ),
                             // NUEVO: botón visible para agregar proveedores
                             // desde la tarjeta de datos.
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.blue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                textStyle: const TextStyle(
+                              FilledButton.icon(
+                              onPressed: _agregarProveedor,
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text(
+                                'AGREGAR',
+                                style: TextStyle(
                                   fontFamily: 'Roboto',
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                   letterSpacing: 1,
                                 ),
                               ),
-                              onPressed: _agregarProveedor,
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('AGREGAR'),
                             ),
                           ],
                         ),
@@ -583,8 +580,9 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: TextField(
+                        child: AppTextField(
                           controller: _monto,
+                          hint: '0.00',
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -594,25 +592,42 @@ class _ProveedorFormScreenState extends State<ProveedorFormScreen> {
                             ),
                           ],
                           textAlign: TextAlign.end,
-                          decoration: const InputDecoration(hintText: '0.00'),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 28),
-                  ElevatedButton(
-                    // NUEVO: se deshabilita hasta capturar los tres datos.
-                    onPressed: _puedeAceptar && !_guardando ? _aceptar : null,
-                    child: _guardando
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      // NUEVO: se deshabilita hasta capturar los tres datos.
+                      onPressed: _puedeAceptar && !_guardando ? _aceptar : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: _guardando
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'ACEPTAR',
+                              style: TextStyle(
+                                fontFamily: 'Roboto',
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                              ),
                             ),
-                          )
-                        : const Text('ACEPTAR'),
+                    ),
                   ),
                 ],
               ),
@@ -661,46 +676,31 @@ class _AgregarProveedorDialogState extends State<_AgregarProveedorDialog> {
   /// Construye el diálogo para capturar el nombre de un proveedor nuevo.
   @override
   Widget build(BuildContext context) {
-    // NUEVO: el campo usa fondo claro y texto negro en ambos temas para
-    // combinarse con el fondo claro del diálogo.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AlertDialog(
       title: const Text(
         'NUEVO PROVEEDOR',
         style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.1),
       ),
-      content: TextField(
+      content: AppTextField(
         controller: _nombre,
         autofocus: true,
+        label: 'Nombre del proveedor',
+        hint: 'Ej. BIMBO',
         textCapitalization: TextCapitalization.characters,
         textInputAction: TextInputAction.done,
-        style: const TextStyle(color: Colors.black),
+        errorText: _error,
+        errorMaxLines: 2,
         onChanged: (_) {
           if (_error != null) setState(() => _error = null);
         },
         onSubmitted: (_) => _agregar(),
-        decoration: InputDecoration(
-          labelText: 'Nombre del proveedor',
-          hintText: 'Ej. BIMBO',
-          errorText: _error,
-          errorMaxLines: 2,
-          filled: true,
-          fillColor: isDark ? const Color(0xFFF5F5F5) : null,
-          labelStyle: const TextStyle(color: Colors.black54),
-          hintStyle: const TextStyle(color: Colors.black38),
-        ),
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Colors.black),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('CANCELAR'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            foregroundColor: Colors.black,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          ),
+        FilledButton(
           onPressed: _agregar,
           child: const Text('AGREGAR'),
         ),

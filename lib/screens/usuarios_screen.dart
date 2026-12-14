@@ -4,6 +4,7 @@ import '../data/usuarios.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../design/app_design.dart';
 
 /// Pantalla solo para SUPERUSUARIO: agrega usuarios nuevos y muestra su rol.
 class UsuariosScreen extends StatefulWidget {
@@ -118,6 +119,7 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
           children: [
             ScreenHeader(
               title: 'USUARIOS',
+              subtitle: 'Gestión de cuentas de acceso al sistema',
               onBack: () => Navigator.of(context).pop(),
             ),
             Expanded(
@@ -125,6 +127,7 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
                   SectionCard(
+                    padding: const EdgeInsets.all(16),
                     child: Form(
                       key: _formKey,
                       child: Column(
@@ -134,20 +137,20 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                             'AGREGAR NUEVO USUARIO',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.3,
+                              fontFamily: 'Roboto',
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                              color: AppColors.gray,
                             ),
                           ),
-                          const SizedBox(height: 14),
-                          TextFormField(
+                          const SizedBox(height: 12),
+                          AppTextField(
                             controller: _nombreCompleto,
-                            maxLength: 100,
-                            textCapitalization: TextCapitalization.words,
+                            label: 'Nombre completo',
+                            hint: 'Ej. María Pérez',
+                            prefixIcon: const Icon(Icons.person_outlined),
                             textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Nombre completo',
-                              hintText: 'Ej. María Pérez',
-                            ),
+                            onChanged: (_) => setState(() => _error = null),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ingresa el nombre completo.';
@@ -155,15 +158,14 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 8),
-                          TextFormField(
+                          const SizedBox(height: 12),
+                          AppTextField(
                             controller: _usuario,
-                            maxLength: 30,
+                            label: 'Usuario',
+                            hint: 'Ej. maria',
+                            prefixIcon: const Icon(Icons.person_outlined),
                             textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario',
-                              hintText: 'Ej. maria',
-                            ),
+                            onChanged: (_) => setState(() => _error = null),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ingresa un usuario.';
@@ -171,14 +173,14 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 8),
-                          TextFormField(
+                          const SizedBox(height: 12),
+                          AppTextField(
                             controller: _contrasena,
-                            maxLength: 100,
+                            label: 'Contraseña',
+                            hint: '••••••••',
+                            prefixIcon: const Icon(Icons.lock_outlined),
                             obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Contraseña',
-                            ),
+                            onChanged: (_) => setState(() => _error = null),
                             validator: (value) {
                               if (value == null || value.isEmpty) {
                                 return 'Ingresa una contraseña.';
@@ -186,12 +188,13 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 12),
                           DropdownButtonFormField<Rol>(
                             key: ValueKey(_rolSeleccionado),
                             initialValue: _rolSeleccionado,
                             decoration: const InputDecoration(
                               labelText: 'Rol',
+                              prefixIcon: Icon(Icons.admin_panel_settings_outlined),
                             ),
                             items: Rol.values
                                 .map(
@@ -229,31 +232,52 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.error),
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
+                        color: AppColors.error,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 22),
                   const Text(
                     'USUARIOS REGISTRADOS',
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                      fontFamily: 'Roboto',
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: AppColors.gray,
                     ),
                   ),
                   const SizedBox(height: 10),
                   if (_cargando)
                     const Center(child: CircularProgressIndicator())
                   else if (_usuarios.isEmpty)
-                    const Text('No hay usuarios registrados.')
+                    EmptyState(
+                      icon: Icons.people_outline,
+                      title: 'No hay usuarios registrados',
+                      subtitle: 'Agrega el primer usuario desde el formulario de arriba.',
+                    )
                   else
                     for (final usuario in _usuarios)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: SectionCard(
                           child: Row(
                             children: [
-                              const Icon(Icons.account_circle_outlined),
-                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.blueLight.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+                                ),
+                                child: const Icon(
+                                  Icons.account_circle_outlined,
+                                  color: AppColors.blue,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,13 +287,16 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                                           ? usuario.usuario
                                           : usuario.nombreCompleto,
                                       style: const TextStyle(
+                                        fontFamily: 'Roboto',
                                         fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
                                       ),
                                     ),
                                     Text(
                                       '${usuario.usuario} • ${usuario.etiquetaRol}',
                                       style: const TextStyle(
-                                        color: AppColors.textMuted,
+                                        fontFamily: 'Roboto',
+                                        color: AppColors.textSecondary,
                                         fontSize: 12,
                                       ),
                                     ),

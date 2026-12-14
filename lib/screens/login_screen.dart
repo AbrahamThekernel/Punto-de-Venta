@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/usuarios.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'home_screen.dart';
 import 'registro_screen.dart';
 
@@ -199,179 +200,232 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: AppColors.navyDark,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               const Text(
                 'INICIO DE SESIÓN',
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               const Text(
-                'PORFAVOR  IDENTIFÍQUESE',
+                'POR FAVOR IDENTIFÍQUESE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   color: AppColors.blueLight,
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
                 ),
               ),
-              const SizedBox(height: 48),
-              _DarkField(
-                controller: _usuario,
-                label: 'USUARIO',
-                icon: Icons.person_outline,
-              ),
-              const SizedBox(height: 20),
-              _DarkField(
-                controller: _contrasena,
-                label: 'CONTRASEÑA',
-                icon: Icons.lock_outline,
-                obscureText: true,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Row(
+              const SizedBox(height: 32),
+              SectionCard(
+                color: AppColors.navy,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.error_outline,
-                      color: AppColors.coral,
-                      size: 18,
+                    AppTextField(
+                      controller: _usuario,
+                      label: 'USUARIO',
+                      hint: 'Ej: demo',
+                      prefixIcon: const Icon(
+                        Icons.person_outline,
+                        color: AppColors.blueLight,
+                      ),
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => _contextoFocus(),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _error!,
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: _contrasena,
+                      label: 'CONTRASEÑA',
+                      hint: '••••••••',
+                      obscureText: true,
+                      prefixIcon: const Icon(
+                        Icons.lock_outline,
+                        color: AppColors.blueLight,
+                      ),
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => _entrar(),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.coral,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                fontFamily: 'Roboto',
+                                color: AppColors.coral,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _cargando ? null : _configurarServidor,
+                          icon: const Icon(
+                            Icons.dns_outlined,
+                            size: 16,
+                            color: AppColors.blueLight,
+                          ),
+                          label: const Text(
+                            'CAMBIAR SERVIDOR',
+                            style: TextStyle(
+                              fontFamily: 'Roboto',
+                              color: AppColors.blueLight,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.of(context).maybePop(),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Colors.white54,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Text(
+                              'SALIR',
+                              style: TextStyle(
+                                fontFamily: 'Roboto',
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _cargando ? null : _entrar,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.blue,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _cargando
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'ENTRAR',
+                                    style: TextStyle(
+                                      fontFamily: 'Roboto',
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    TextButton.icon(
+                      onPressed: _cargando
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const RegistroScreen(),
+                                ),
+                              ),
+                      icon: const Icon(
+                        Icons.person_add_alt_1_outlined,
+                        size: 18,
+                        color: AppColors.blueLight,
+                      ),
+                      label: const Text(
+                        'CREAR CUENTA NUEVA',
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          color: AppColors.blueLight,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: _cargando ? null : _configurarServidor,
+                      icon: const Icon(
+                        Icons.dns_outlined,
+                        size: 16,
+                        color: AppColors.blueLight,
+                      ),
+                      label: Text(
+                        'SERVIDOR: ${ApiService.baseUrl}',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: AppColors.coral,
+                          fontFamily: 'Roboto',
+                          color: AppColors.blueLight,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Toca la dirección para cambiarla si el servidor no responde.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        color: Colors.white54,
+                        fontSize: 10,
+                      ),
+                    ),
                   ],
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _cargando ? null : _configurarServidor,
-                    icon: const Icon(
-                      Icons.dns_outlined,
-                      size: 16,
-                      color: AppColors.blueLight,
-                    ),
-                    label: const Text(
-                      'CAMBIAR SERVIDOR',
-                      style: TextStyle(
-                        color: AppColors.blueLight,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 48),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white54),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text(
-                        'SALIR',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _cargando ? null : _entrar,
-                      child: _cargando
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('ENTRAR'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              TextButton.icon(
-                onPressed: _cargando
-                    ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const RegistroScreen(),
-                        ),
-                      ),
-                icon: const Icon(
-                  Icons.person_add_alt_1_outlined,
-                  size: 18,
-                  color: AppColors.blueLight,
-                ),
-                label: const Text(
-                  'CREAR CUENTA NUEVA',
-                  style: TextStyle(
-                    color: AppColors.blueLight,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextButton.icon(
-                onPressed: _cargando ? null : _configurarServidor,
-                icon: const Icon(
-                  Icons.dns_outlined,
-                  size: 16,
-                  color: AppColors.blueLight,
-                ),
-                label: Text(
-                  'SERVIDOR: ${ApiService.baseUrl}',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.blueLight,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Text(
-                'Toca la dirección para cambiarla si el servidor no responde.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54, fontSize: 10),
               ),
             ],
           ),
@@ -379,43 +433,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
 
-class _DarkField extends StatelessWidget {
-  const _DarkField({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.obscureText = false,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final bool obscureText;
-
-  /// Construye un campo de texto oscuro con ícono y estilo del login.
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      obscureText: obscureText,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: AppColors.blueLight),
-        prefixIcon: Icon(icon, color: AppColors.blueLight),
-        filled: true,
-        fillColor: AppColors.navyLight,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.blueLight, width: 1.6),
-        ),
-      ),
-    );
-  }
+  void _contextoFocus() {}
 }

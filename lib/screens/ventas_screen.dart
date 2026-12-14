@@ -314,27 +314,36 @@ class _VentasScreenState extends State<VentasScreen> {
   /// Campo de búsqueda por folio, producto, usuario o medio de pago.
   Widget _buildBuscador() {
     return SectionCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: TextField(
-        controller: _busqueda,
-        onChanged: _buscarConRetardo,
-        onSubmitted: (_) => _aplicar(),
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: 'Buscar folio, producto, usuario o medio…',
-          prefixIcon: const Icon(Icons.search, color: AppColors.blue),
-          suffixIcon: _busqueda.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Limpiar búsqueda',
-                  icon: const Icon(Icons.close, color: AppColors.textMuted),
-                  onPressed: () {
-                    _busqueda.clear();
-                    _aplicar();
-                  },
-                ),
-        ),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppTextField(
+              controller: _busqueda,
+              label: 'Buscar folio, producto, usuario o medio',
+              hint: 'Ej: agua, tarjeta, ana…',
+              prefixIcon: const Icon(Icons.search, color: AppColors.blue),
+              suffixIcon: _busqueda.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.close, color: AppColors.gray),
+                      onPressed: () {
+                        _busqueda.clear();
+                        _aplicar();
+                      },
+                    ),
+              onChanged: _buscarConRetardo,
+              onSubmitted: (_) => _aplicar(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton.icon(
+            onPressed: _elegirRango,
+            icon: const Icon(Icons.calendar_today_outlined, size: 18),
+            label: const Text('Rango'),
+          ),
+        ],
       ),
     );
   }
@@ -342,93 +351,81 @@ class _VentasScreenState extends State<VentasScreen> {
   /// Selectores de periodo, medio de pago y estado de la venta.
   Widget _buildFiltros(VentasStore store) {
     return SectionCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'PERIODO',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
+          _buildFiltroTitulo('PERIODO'),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: [
               for (final rango in RangoVentas.values)
                 if (rango != RangoVentas.personalizado)
-                  ChoiceChip(
-                    label: Text(rango.label),
+                  FilterChipWidget(
+                    label: Text(
+                      rango.label,
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
                     selected: _rango == rango,
                     onSelected: (_) => _aplicar(rango: rango),
                   ),
-              ChoiceChip(
+              FilterChipWidget(
                 label: Text(
                   _rango == RangoVentas.personalizado
                       ? store.filtro.etiquetaRango
                       : RangoVentas.personalizado.label,
+                  style: const TextStyle(
+                    fontFamily: 'Roboto',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
                 selected: _rango == RangoVentas.personalizado,
                 onSelected: (_) => _elegirRango(),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'MEDIO DE PAGO',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
+          _buildFiltroTitulo('MEDIO DE PAGO'),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: [
-              ChoiceChip(
+              FilterChipWidget(
                 label: const Text('TODOS'),
                 selected: _medio == null,
                 onSelected: (_) => _aplicar(limpiarMedio: true),
               ),
               for (final medio in MedioPago.values)
-                ChoiceChip(
-                  avatar: Icon(medio.icon, size: 16),
+                FilterChipWidget(
+                  avatar: Icon(medio.icon, size: 16, color: AppColors.blue),
                   label: Text(medio.label),
                   selected: _medio == medio,
                   onSelected: (_) => _aplicar(medio: medio),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'ESTADO',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
+          _buildFiltroTitulo('ESTADO'),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: [
-              ChoiceChip(
+              FilterChipWidget(
                 label: const Text('TODAS'),
                 selected: _estado == null,
                 onSelected: (_) => _aplicar(limpiarEstado: true),
               ),
               for (final estado in EstadoVenta.values)
-                ChoiceChip(
+                FilterChipWidget(
                   label: Text(estado.label),
                   selected: _estado == estado,
                   onSelected: (_) => _aplicar(estado: estado),
@@ -449,97 +446,56 @@ class _VentasScreenState extends State<VentasScreen> {
     );
   }
 
+  Widget _buildFiltroTitulo(String texto) {
+    return Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.1,
+        color: AppColors.gray,
+      ),
+    );
+  }
+
   /// Contadores y totales del filtro activo.
   Widget _buildResumen(VentasStore store) {
     return SectionCard(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Column(
+      padding: const EdgeInsets.all(16),
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Cantidad de ventas:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ),
-              Text(
-                '[${store.cantidad}]',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.blue,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Total vendido:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ),
-              Text(
-                formatearMoneda(store.totalVendido),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.blue,
-                ),
-              ),
-            ],
-          ),
-          if (store.totalDevuelto > 0) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Devuelto / cancelado:',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                ),
-                Text(
-                  '- ${formatearMoneda(store.totalDevuelto)}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.coral,
-                  ),
-                ),
-              ],
+          Expanded(
+            child: MetricCard(
+              label: 'VENTAS',
+              value: '${store.cantidad}',
+              icon: Icons.receipt_long_outlined,
+              color: AppColors.blue,
+              subtitle: store.totalVendido > 0
+                  ? '${formatearMoneda(store.totalVendido)} vendido'
+                  : null,
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Neto cobrado:',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                ),
-                Text(
-                  formatearMoneda(store.totalNeto),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: MetricCard(
+              label: 'DEVUELTO',
+              value: formatearMoneda(store.totalDevuelto),
+              icon: Icons.assignment_return_outlined,
+              color: AppColors.amber,
+              subtitle: store.totalDevuelto > 0
+                  ? '${store.totalDevuelto > 0 ? 'piezas devueltas' : 'sin devoluciones'}'
+                  : null,
             ),
-          ],
+          ),
+          Expanded(
+            child: MetricCard(
+              label: 'NETO COBRADO',
+              value: formatearMoneda(store.totalNeto),
+              icon: Icons.attach_money,
+              color: AppColors.green,
+              subtitle: 'Total después de devoluciones',
+            ),
+          ),
         ],
       ),
     );

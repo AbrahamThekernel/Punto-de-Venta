@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/data.dart';
 import '../data/inventario_store.dart';
+import '../design/app_design.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'producto_form_screen.dart';
@@ -222,8 +223,6 @@ class _InventarioScreenState extends State<InventarioScreen> {
   /// Construye la lista del inventario separada en productos por agotarse, en existencia y bajas temporales.
   @override
   Widget build(BuildContext context) {
-    // NUEVO: colores de los textos que están directamente sobre el fondo.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final activos = _store.activos;
     final porAgotarse = activos
         .where((producto) => producto.porAgotarse)
@@ -244,41 +243,70 @@ class _InventarioScreenState extends State<InventarioScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'MENÚ DE INVENTARIO'),
+            ScreenHeader(
+              title: 'INVENTARIO',
+              subtitle: 'Productos, stock y movimientos de baja',
+            ),
             Expanded(
               child: _store.cargando && _store.productos.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : _store.error != null && _store.productos.isEmpty
-                  ? _ErrorCarga(
-                      mensaje: _store.error!,
-                      onReintentar: () => _store.cargar(forzar: true),
+                  ? EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Error de carga',
+                      subtitle: _store.error!,
+                      action: FilledButton.icon(
+                        onPressed: () => _store.cargar(forzar: true),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('REINTENTAR'),
+                      ),
                     )
                   : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                 children: [
                   SectionCard(
+                    padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
                         const Expanded(
                           child: Text(
-                            'Cantidad de productos que están por agotarse:',
+                            'Productos por agotarse:',
                             style: TextStyle(
+                              fontFamily: 'Roboto',
                               fontWeight: FontWeight.w600,
-                              color: AppColors.navy,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ),
-                        _Badge(count: porAgotarse.length),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.amberLight,
+                            borderRadius: BorderRadius.circular(
+                              AppDesign.radiusCircular,
+                            ),
+                          ),
+                          child: Text(
+                            '${porAgotarse.length}',
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.amber,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 18),
                   if (activos.isEmpty)
-                    const SectionCard(
-                      child: Text(
-                        'No hay productos activos en el inventario.',
-                        style: TextStyle(color: AppColors.textMuted),
-                      ),
+                    EmptyState(
+                      icon: Icons.inventory_outlined,
+                      title: 'Sin productos activos',
+                      subtitle: 'Agrega tu primer producto desde el botón +.',
                     )
                   else ...[
                     for (final producto in porAgotarse) ...[
@@ -296,9 +324,10 @@ class _InventarioScreenState extends State<InventarioScreen> {
                     if (porAgotarse.isNotEmpty) const SizedBox(height: 8),
                     Text(
                       'Productos en existencia',
-                      style: TextStyle(
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : AppColors.navy,
+                        color: AppColors.gray,
                         letterSpacing: 1,
                       ),
                     ),
@@ -308,10 +337,8 @@ class _InventarioScreenState extends State<InventarioScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           'No hay productos adicionales en existencia.',
-                          style: TextStyle(
-                            color: isDark
-                                ? AppColors.paleBlue
-                                : AppColors.textMuted,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       )
@@ -332,21 +359,20 @@ class _InventarioScreenState extends State<InventarioScreen> {
                   ],
                   if (bajasTemporales.isNotEmpty) ...[
                     const SizedBox(height: 24),
-                    const Text(
+                    Text(
                       'Productos en baja temporal',
-                      style: TextStyle(
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w800,
-                        color: AppColors.warning,
+                        color: AppColors.amber,
                         letterSpacing: 1,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Puedes reactivarlos o eliminarlos permanentemente.',
-                      style: TextStyle(
-                        color: isDark
-                            ? AppColors.paleBlue
-                            : AppColors.textMuted,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -363,31 +389,6 @@ class _InventarioScreenState extends State<InventarioScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.count});
-
-  final int count;
-
-  /// Construye una insignia que muestra un número entre corchetes.
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.coral,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        '[$count]',
-        style: const TextStyle(
-          fontWeight: FontWeight.w800,
-          color: AppColors.navy,
         ),
       ),
     );
@@ -443,292 +444,289 @@ class _ProductoCardState extends State<_ProductoCard> {
     final producto = widget.producto;
     final sinExistencias = producto.cantidad == 0;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: widget.destacado
-              ? AppColors.warning.withValues(alpha: 0.55)
-              : AppColors.border,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            InkWell(
-              onTap: _alternarExpansion,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (widget.destacado) ...[
-                            const Text(
+    return SectionCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: _alternarExpansion,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.destacado) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.amberLight,
+                              borderRadius: BorderRadius.circular(
+                                AppDesign.radiusCircular,
+                              ),
+                            ),
+                            child: const Text(
                               'POR AGOTARSE',
                               style: TextStyle(
+                                fontFamily: 'Roboto',
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1,
-                                color: AppColors.warning,
+                                color: AppColors.amber,
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                          ],
-                          Text(
-                            producto.nombre,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
                             ),
                           ),
-                          if (producto.marca.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              producto.marca,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.8,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
+                          const SizedBox(height: 6),
                         ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.blue.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${producto.cantidad} pz',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.blue,
-                        ),
-                      ),
-                    ),
-                    PopupMenuButton<_AccionBaja>(
-                      tooltip: 'Más opciones',
-                      icon: const Icon(
-                        Icons.more_vert,
-                        color: AppColors.textMuted,
-                      ),
-                      onSelected: _accionSeleccionada,
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: _AccionBaja.temporal,
-                          child: Row(
-                            children: [
-                              Icon(Icons.pause_circle_outline, size: 20),
-                              SizedBox(width: 10),
-                              Flexible(child: Text('Baja temporal')),
-                            ],
+                        Text(
+                          producto.nombre,
+                          style: const TextStyle(
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
                           ),
                         ),
-                        PopupMenuItem(
-                          value: _AccionBaja.permanente,
+                        if (producto.marca.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            producto.marca,
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.8,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.blue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+                    ),
+                    child: Text(
+                      '${producto.cantidad} pz',
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<_AccionBaja>(
+                    tooltip: 'Más opciones',
+                    icon: const Icon(
+                      Icons.more_vert,
+                      color: AppColors.textSecondary,
+                    ),
+                    onSelected: _accionSeleccionada,
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: _AccionBaja.temporal,
+                        child: Row(
+                          children: [
+                            Icon(Icons.pause_circle_outline, size: 20),
+                            SizedBox(width: 10),
+                            Flexible(child: Text('Baja temporal')),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: _AccionBaja.permanente,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_forever_outlined,
+                              size: 20,
+                              color: AppColors.error,
+                            ),
+                            SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                'Eliminar producto',
+                                style: TextStyle(color: AppColors.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  AnimatedRotation(
+                    turns: _expandido ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _expandido
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Divider(height: 24),
+                        if (producto.descripcion.isNotEmpty) ...[
+                          Text(
+                            producto.descripcion,
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.blue.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.delete_forever_outlined,
-                                size: 20,
-                                color: AppColors.error,
+                              const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 18,
+                                color: AppColors.blue,
                               ),
-                              SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  'Eliminar producto',
-                                  style: TextStyle(color: AppColors.error),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${producto.cantidad} pz disponibles',
+                                style: const TextStyle(
+                                  fontFamily: 'Roboto',
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.blue,
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StockInfo(
+                                label: 'Stock mínimo',
+                                value: '${producto.stockMinimo} pz',
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Modificar stock mínimo',
+                              onPressed: widget.onEditarStockMinimo,
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 20,
+                                color: AppColors.blue,
+                              ),
+                            ),
+                            Expanded(
+                              child: _StockInfo(
+                                label: 'Stock máximo',
+                                value: '${producto.stockMaximo} pz',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: sinExistencias
+                                    ? null
+                                    : widget.onBajaParcial,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.blue,
+                                  side: BorderSide(
+                                    color: sinExistencias
+                                        ? AppColors.border
+                                        : AppColors.blue,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Baja parcial',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: sinExistencias
+                                    ? null
+                                    : widget.onBajaTotal,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side: BorderSide(
+                                    color: sinExistencias
+                                        ? AppColors.border
+                                        : AppColors.error,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Baja total',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Parcial: retira algunas piezas. '
+                          'Total: deja el producto con 0 pz.',
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
-                    AnimatedRotation(
-                      turns: _expandido ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: const Icon(
-                        Icons.keyboard_arrow_down,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                ),
-              ),
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: _expandido
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Divider(height: 1),
-                          const SizedBox(height: 12),
-                          if (producto.descripcion.isNotEmpty) ...[
-                            Text(
-                              producto.descripcion,
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.blue.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.inventory_2_outlined,
-                                  size: 18,
-                                  color: AppColors.blue,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${producto.cantidad} pz disponibles',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.blue,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _StockInfo(
-                                  label: 'Stock mínimo',
-                                  value: '${producto.stockMinimo} pz',
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Modificar stock mínimo',
-                                onPressed: widget.onEditarStockMinimo,
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: AppColors.blue,
-                                ),
-                              ),
-                              Expanded(
-                                child: _StockInfo(
-                                  label: 'Stock máximo',
-                                  value: '${producto.stockMaximo} pz',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: sinExistencias
-                                      ? null
-                                      : widget.onBajaParcial,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppColors.blue,
-                                    side: BorderSide(
-                                      color: sinExistencias
-                                          ? AppColors.border
-                                          : AppColors.blue,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Baja parcial',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: sinExistencias
-                                      ? null
-                                      : widget.onBajaTotal,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppColors.error,
-                                    side: BorderSide(
-                                      color: sinExistencias
-                                          ? AppColors.border
-                                          : AppColors.error,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Baja total',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Parcial: retira algunas piezas. '
-                            'Total: deja el producto con 0 pz.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : const SizedBox(width: double.infinity, height: 0),
-            ),
-          ],
-        ),
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+          ),
+        ],
       ),
     );
   }
@@ -1076,37 +1074,3 @@ class _EditarStockMinimoDialogState extends State<_EditarStockMinimoDialog> {
 }
 
 enum _AccionBaja { temporal, permanente }
-
-/// Muestra el error de conexión con la API y permite reintentar la carga.
-class _ErrorCarga extends StatelessWidget {
-  const _ErrorCarga({required this.mensaje, required this.onReintentar});
-
-  final String mensaje;
-  final VoidCallback onReintentar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off, size: 42, color: AppColors.error),
-            const SizedBox(height: 12),
-            Text(
-              mensaje,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: onReintentar,
-              child: const Text('REINTENTAR'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

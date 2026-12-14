@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import '../design/app_design.dart';
+import '../theme/app_theme.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDesign.navy,
+      backgroundColor: AppColors.navyDark,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -78,13 +79,13 @@ class _SplashScreenState extends State<SplashScreen>
                       width: 100,
                       height: 100,
                       decoration: BoxDecoration(
-                        color: AppDesign.blueLight.withValues(alpha: 0.2),
+                        color: AppColors.blueLight.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(AppDesign.radiusXl),
                       ),
                       child: const Icon(
                         Icons.point_of_sale_rounded,
                         size: 60,
-                        color: AppDesign.blueLight,
+                        color: AppColors.blueLight,
                       ),
                     ),
                     const SizedBox(height: AppDesign.spacingXl),
@@ -101,7 +102,7 @@ class _SplashScreenState extends State<SplashScreen>
                     const Text(
                       'DE INVENTARIO',
                       style: TextStyle(
-                        color: AppDesign.blueLight,
+                        color: AppColors.blueLight,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 2.0,
@@ -109,12 +110,12 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: AppDesign.spacingXxxl),
                     const CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(AppDesign.blueLight),
+                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.blueLight),
                       strokeWidth: 3,
                     ),
                     const SizedBox(height: AppDesign.spacingLg),
                     const Text(
-                      'cargando el sistema',
+                      'Cargando el sistema',
                       style: TextStyle(
                         color: Colors.white70,
                         fontSize: 14,

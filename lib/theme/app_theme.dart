@@ -5,192 +5,85 @@ import '../design/app_design.dart';
 class AppColors {
   AppColors._();
 
-  static const Color navy = Color.fromARGB(
-    255,
-    57,
-    91,
-    204,
-  ); // COLOR DE FONDO Y BOTONES PRINCIPALES (AZUL MARINO)
-  static const Color navyLight = Color.fromARGB(255, 62, 74, 134); // COLOR DE TEXTO EN MODO CLARO (AZUL MARINO MÁS CLARO)
-  static const Color blue = Color.fromARGB(
-    255,
-    66,
-    110,
-    154,
-  ); // COLOR PRINCIPAL DE BOTONES Y ELEMENTOS DESTACADOS
-  static const Color blueLight =
-      AppDesign.blueLight; // COLOR CLARO PARA BOTONES Y DETALLES EN MODO CLARO
-  static const Color coral = Color.fromARGB(
-    255,
-    255,
-    69,
-    7,
-  ); // COLOR DE ALERTA O AVISO (CORAL)
-  static const Color background = Color.fromARGB(
-    255,
-    255,
-    41,
-    41,
-  ); // COLOR DE FONDO GENERAL DE LA APP
-  static const Color surface = Color.fromARGB(
-    255,
-    214,
-    253,
-    255,
-  ); // COLOR DE FONDO DE TARJETAS Y BOTONES DEL MENÚ
-  static const Color textMuted = Color.fromARGB(
-    255,
-    0,
-    18,
-    21,
-  ); // COLOR DE TEXTO SECUNDARIO O ATENUADO
-  static const Color border = Color.fromARGB(
-    255,
-    11,
-    162,
-    147,
-  ); // COLOR DE BORDES DE CAMPOS Y BOTONES
-  static const Color success =
-      AppDesign.success; // COLOR PARA MENSAJES DE ÉXITO
-  static const Color warning = Color.fromARGB(
-    255,
-    255,
-    111,
-    1,
-  ); // COLOR PARA MENSAJES DE ADVERTENCIA
-  static const Color error = Color.fromARGB(255, 255, 206, 29); // COLOR PARA MENSAJES DE ERROR
-  static const Color info = Color.fromARGB(
-    255,
-    40,
-    91,
-    133,
-  ); // COLOR PARA MENSAJES INFORMATIVOS
-  static const Color paleBlue = Color.fromARGB(255, 39, 40, 40); // COLOR AZUL PÁLIDO PARA SUBTÍTULOS, ETIQUETAS Y RESALTADOS EN MODO OSCURO
-  static const Color darkSuccess = Color.fromARGB(
-    255,
-    27,
-    94,
-    32,
-  ); // COLOR DE FONDO VERDE PARA EL CAMBIO EXACTO EN MODO OSCURO
-  static const Color darkError = Color.fromARGB(
-    255,
-    183,
-    28,
-    28,
-  ); // COLOR DE FONDO ROJO PARA EL FALTANTE EN MODO OSCURO
+  // Colores principales
+  static const Color navy = AppDesign.navy;
+  static const Color navyDark = AppDesign.navyDark;
+  static const Color blue = AppDesign.blue;
+  static const Color blueLight = AppDesign.blueLight;
+  static const Color blueDark = AppDesign.blueDark;
+  static const Color green = AppDesign.green;
+  static const Color greenLight = AppDesign.greenLight;
+  static const Color amber = AppDesign.amber;
+  static const Color amberLight = AppDesign.amberLight;
+  static const Color coral = AppDesign.coral;
+  static const Color coralLight = AppDesign.coralLight;
+  static const Color gray = AppDesign.gray;
+  static const Color grayLight = AppDesign.grayLight;
+  static const Color grayDark = AppDesign.grayDark;
+  static const Color surface = AppDesign.surface;
+  static const Color background = AppDesign.background;
+
+  // Colores modo oscuro
+  static const Color backgroundDark = AppDesign.backgroundDark;
+  static const Color surfaceDark = AppDesign.surfaceDark;
+  static const Color surfaceVariantDark = AppDesign.surfaceVariantDark;
+  static const Color textPrimaryDark = AppDesign.textPrimaryDark;
+  static const Color textSecondaryDark = AppDesign.textSecondaryDark;
+  static const Color borderDark = AppDesign.borderDark;
+
+  // Colores de texto y bordes (modo claro por defecto)
+  static const Color textPrimary = AppDesign.navy;
+  static const Color textSecondary = AppDesign.gray;
+  static const Color textMuted = AppDesign.gray;
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color divider = Color(0xFFF1F5F9);
+
+  // Colores semánticos
+  static const Color success = AppDesign.green;
+  static const Color warning = AppDesign.amber;
+  static const Color error = AppDesign.coral;
+  static const Color info = AppDesign.blue;
+
+  // Colores legacy mantenidos para compatibilidad con pantallas existentes
+  static const Color navyLight = Color(0xFF3B4786);
+  static const Color paleBlue = Color(0xFF272828);
+  static const Color darkSuccess = Color(0xFF1B5E20);
+  static const Color darkError = Color(0xFFB71C1C);
+
+  // Colores de estado de venta
+  static const Color estadoCompletada = AppDesign.green;
+  static const Color estadoParcial = AppDesign.amber;
+  static const Color estadoCancelada = AppDesign.coral;
 }
 
 class AppTheme {
   AppTheme._();
 
-  /// Devuelve el tema claro de la aplicación con sus colores y estilos.
   static ThemeData get light {
-    final base = ThemeData(
+    return ThemeData(
       useMaterial3: true,
-      // NUEVO: Roboto se aplica como fuente general del tema claro.
       fontFamily: 'Roboto',
       brightness: Brightness.light,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color.fromARGB(
-          255,
-          78,
-          165,
-          251,
-        ), // COLOR BASE PARA GENERAR LA PALETA DEL TEMA CLARO
-        primary: const Color.fromARGB(255, 34, 109, 117), // COLOR PRINCIPAL DE LA INTERFAZ EN MODO CLARO
-        secondary: AppDesign
-            .blueLight, // COLOR SECUNDARIO DE LA INTERFAZ EN MODO CLARO
-        surface: const Color.fromARGB(
-          255,
-          255,
-          254,
-          254,
-        ), // COLOR DE SUPERFICIES (TARJETAS, MENÚS) EN MODO CLARO
-        brightness: Brightness.light,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.blue,
+        primaryContainer: AppColors.blueLight,
+        secondary: AppColors.navy,
+        secondaryContainer: AppColors.grayLight,
+        surface: AppColors.surface,
+        background: AppColors.background,
+        error: AppColors.coral,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: AppColors.navy,
+        onBackground: AppColors.navy,
+        onError: Colors.white,
+        outline: AppColors.border,
+        outlineVariant: AppColors.divider,
+        inversePrimary: AppColors.blueDark,
       ),
-      scaffoldBackgroundColor: AppDesign
-          .backgroundLight, // COLOR DE FONDO DE LAS PANTALLAS EN MODO CLARO
-    );
-
-    return base.copyWith(
-      textTheme: base.textTheme.apply(
-        bodyColor: AppDesign
-            .textPrimaryLight, // COLOR DEL TEXTO DE CONTENIDO EN MODO CLARO
-        displayColor: AppDesign.textPrimaryLight, // COLOR DE TÍTULOS Y TEXTOS DESTACADOS EN MODO CLARO
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppDesign.surfaceLight, // COLOR DE RELLENO DE LOS CAMPOS DE TEXTO EN MODO CLARO
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: AppDesign.borderLight,
-          ), // COLOR DEL BORDE NORMAL DE LOS CAMPOS EN MODO CLARO
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: AppDesign.borderLight,
-          ), // COLOR DEL BORDE CUANDO EL CAMPO ESTÁ HABILITADO EN MODO CLARO
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: Color.fromARGB(255, 86, 165, 244),
-            width: 1.6,
-          ), // COLOR DEL BORDE CUANDO EL CAMPO ESTÁ SELECCIONADO EN MODO CLARO
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color.fromARGB(255, 3, 97, 191), // COLOR DE FONDO DE LOS BOTONES PRINCIPALES EN MODO CLARO (DISEÑO DEL BOTÓN DE ENTRAR)
-          foregroundColor: const Color.fromARGB(
-            255,
-            178,
-            233,
-            255,
-          ), // COLOR DEL TEXTO/ÍCONO DE LOS BOTONES PRINCIPALES EN MODO CLARO
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color.fromARGB(
-            255,
-            32,
-            81,
-            121,
-          ), // COLOR DEL TEXTO DE LOS BOTONES CON BORDE EN MODO CLARO
-          side: const BorderSide(
-            color: AppDesign.blue,
-          ), // COLOR DEL BORDE DE LOS BOTONES SECUNDARIOS EN MODO CLARO
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-      ),
+      scaffoldBackgroundColor: AppColors.background,
       cardTheme: CardThemeData(
-        color: AppDesign
-            .surfaceLight, // COLOR DE FONDO DE LAS TARJETAS EN MODO CLARO
+        color: AppColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDesign.radiusLg),
@@ -198,176 +91,364 @@ class AppTheme {
         margin: EdgeInsets.zero,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppDesign.backgroundLight, // COLOR DE FONDO DE LA BARRA SUPERIOR EN MODO CLARO
-        foregroundColor: AppDesign
-            .navy, // COLOR DE TEXTO/ÍCONOS DE LA BARRA SUPERIOR EN MODO CLARO
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
+        foregroundColor: AppColors.navy,
+        scrolledUnderElevation: 0,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.blue,
+          side: const BorderSide(color: AppColors.blue, width: 1.5),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.blue,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(
+            color: AppColors.blue,
+            width: 1.6,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.coral),
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(
+          color: AppColors.textMuted,
+          fontSize: 14,
+        ),
+        errorStyle: const TextStyle(
+          color: AppColors.coral,
+          fontSize: 11,
+        ),
       ),
       dividerTheme: const DividerThemeData(
-        color: AppDesign
-            .dividerLight, // COLOR DE LAS LÍNEAS DIVISORIAS EN MODO CLARO
+        color: AppColors.divider,
         thickness: 1,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusXl),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          color: AppColors.navy,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          color: AppColors.textSecondary,
+          height: 1.5,
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        selectedItemColor: AppColors.blue,
+        unselectedItemColor: AppColors.textSecondary,
+        elevation: 8,
+        type: BottomNavigationBarType.fixed,
+      ),
+      checkboxTheme: CheckboxThemeData(
+        checkColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return Colors.white;
+          return AppColors.navy;
+        }),
+        fillColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return AppColors.blue;
+          return AppColors.surface;
+        }),
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusSm),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return AppColors.blue;
+          return AppColors.gray;
+        }),
+        trackColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected))
+            return AppColors.blueLight;
+          return AppColors.grayLight;
+        }),
       ),
     );
   }
 
-  /// Devuelve el tema oscuro de la aplicación con sus colores y estilos.
   static ThemeData get dark {
-    final base = ThemeData(
+    return ThemeData(
       useMaterial3: true,
-      // NUEVO: Roboto se aplica como fuente general del tema oscuro.
       fontFamily: 'Roboto',
       brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor:
-            AppDesign.blue, // COLOR BASE PARA GENERAR LA PALETA DEL TEMA OSCURO
-        primary: const Color.fromARGB(
-          255,
-          24,
-          101,
-          131,
-        ), // COLOR PRINCIPAL DE LA INTERFAZ EN MODO OSCURO
-        secondary:
-            AppDesign.blue, // COLOR SECUNDARIO DE LA INTERFAZ EN MODO OSCURO
-        surface: const Color.fromARGB(
-          255,
-          64,
-          64,
-          99,
-        ), // COLOR DE SUPERFICIES (TARJETAS, MENÚS) EN MODO OSCURO
-        brightness: Brightness.dark,
+      colorScheme: const ColorScheme.dark(
+        primary: AppColors.blue,
+        primaryContainer: Color(0xFF1E3A8A),
+        secondary: AppColors.navy,
+        secondaryContainer: Color(0xFF1E293B),
+        surface: AppColors.surfaceDark,
+        background: AppColors.backgroundDark,
+        error: AppColors.coral,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: AppColors.textPrimaryDark,
+        onBackground: AppColors.textPrimaryDark,
+        onError: Colors.white,
+        outline: AppColors.borderDark,
+        outlineVariant: Color(0xFF334155),
+        inversePrimary: AppColors.blueLight,
       ),
-      scaffoldBackgroundColor: const Color.fromARGB(
-        255,
-        53,
-        53,
-        96,
-      ), // COLOR DE FONDO DE LAS PANTALLAS EN MODO OSCURO
-    );
-
-    return base.copyWith(
-      textTheme: base.textTheme.apply(
-        bodyColor: Colors.white, // COLOR DEL TEXTO DE CONTENIDO EN MODO OSCURO
-        displayColor:
-            Colors.white, // COLOR DE TÍTULOS Y TEXTOS EN NEGRITA EN MODO OSCURO
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color.fromARGB(
-          255,
-          92,
-          92,
-          159,
-        ), // COLOR DE RELLENO DE LOS CAMPOS DE TEXTO EN MODO OSCURO
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: AppDesign.borderDark,
-          ), // COLOR DEL BORDE NORMAL DE LOS CAMPOS EN MODO OSCURO
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: AppDesign.borderDark,
-          ), // COLOR DEL BORDE CUANDO EL CAMPO ESTÁ HABILITADO EN MODO OSCURO
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          borderSide: const BorderSide(
-            color: AppDesign.blueLight,
-            width: 1.6,
-          ), // COLOR DEL BORDE CUANDO EL CAMPO ESTÁ SELECCIONADO EN MODO OSCURO
-        ),
-        labelStyle: const TextStyle(
-          color: AppColors.paleBlue,
-        ), // COLOR AZUL PÁLIDO DE LAS ETIQUETAS DE LOS CAMPOS EN MODO OSCURO
-        hintStyle: const TextStyle(
-          color: AppColors.paleBlue,
-        ), // COLOR AZUL PÁLIDO DEL TEXTO DE AYUDA DE LOS CAMPOS EN MODO OSCURO
-        errorStyle: const TextStyle(
-          color: AppColors.error,
-        ), // COLOR ROJO LEGIBLE DE LOS ERRORES EN MODO OSCURO
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color.fromARGB(
-            255,
-            72,
-            202,
-            228,
-          ), // COLOR AZUL CLARO DE LOS BOTONES PRINCIPALES EN MODO OSCURO
-          foregroundColor: Colors.black, // COLOR NEGRO DEL TEXTO DE LOS BOTONES AZULES EN MODO OSCURO
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.paleBlue, // COLOR AZUL PÁLIDO DEL TEXTO DE LOS BOTONES CON BORDE EN MODO OSCURO
-          side: const BorderSide(color: AppColors.paleBlue), // COLOR AZUL PÁLIDO DEL BORDE DE LOS BOTONES SECUNDARIOS EN MODO OSCURO
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-      ),
+      scaffoldBackgroundColor: AppColors.backgroundDark,
       cardTheme: CardThemeData(
-        color: AppDesign
-            .surfaceDark, // COLOR DE FONDO DE LAS TARJETAS EN MODO OSCURO
+        color: AppColors.surfaceDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDesign.radiusLg),
         ),
         margin: EdgeInsets.zero,
       ),
-      // NUEVO: en modo oscuro los diálogos usan un fondo gris claro con texto
-      // negro, para que los botones negros de CANCELAR/ELIMINAR se lean bien.
-      dialogTheme: DialogThemeData(
-        backgroundColor: const Color.fromARGB(255, 217, 217, 217),
-        titleTextStyle: base.textTheme.headlineSmall?.copyWith(
-          color: Colors.black,
-          fontWeight: FontWeight.w800,
-        ),
-        contentTextStyle: base.textTheme.bodyMedium?.copyWith(
-          color: Colors.black,
-        ),
-      ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppDesign.backgroundDark, // COLOR DE FONDO DE LA BARRA SUPERIOR EN MODO OSCURO
-        foregroundColor: AppDesign.textPrimaryDark, // COLOR DE TEXTO/ÍCONOS DE LA BARRA SUPERIOR EN MODO OSCURO
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
+        foregroundColor: AppColors.textPrimaryDark,
+        scrolledUnderElevation: 0,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.blueLight,
+          side: const BorderSide(color: AppColors.blueLight, width: 1.5),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.blueLight,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surfaceVariantDark,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.borderDark),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.borderDark),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(
+            color: AppColors.blueLight,
+            width: 1.6,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+          borderSide: const BorderSide(color: AppColors.coral),
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.textSecondaryDark,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(
+          color: AppColors.textSecondaryDark,
+          fontSize: 14,
+        ),
+        errorStyle: const TextStyle(
+          color: AppColors.coral,
+          fontSize: 11,
+        ),
       ),
       dividerTheme: const DividerThemeData(
-        color: Color.fromARGB(
-          255,
-          123,
-          123,
-          238,
-        ), // COLOR DE LAS LÍNEAS DIVISORIAS EN MODO OSCURO
+        color: Color(0xFF334155),
         thickness: 1,
       ),
-      iconTheme: const IconThemeData(
-        color: AppColors
-            .paleBlue, // COLOR AZUL PÁLIDO GENERAL DE LOS ÍCONOS EN MODO OSCURO
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surfaceDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusXl),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          color: AppColors.textPrimaryDark,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          color: AppColors.textSecondaryDark,
+          height: 1.5,
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.surfaceDark,
+        selectedItemColor: AppColors.blueLight,
+        unselectedItemColor: AppColors.textSecondaryDark,
+        elevation: 8,
+        type: BottomNavigationBarType.fixed,
+      ),
+      checkboxTheme: CheckboxThemeData(
+        checkColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return Colors.white;
+          return AppColors.textPrimaryDark;
+        }),
+        fillColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return AppColors.blue;
+          return AppColors.surfaceDark;
+        }),
+        side: const BorderSide(color: AppColors.borderDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDesign.radiusSm),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) return AppColors.blue;
+          return AppColors.grayDark;
+        }),
+        trackColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected))
+            return Color(0xFF1E3A8A);
+          return Color(0xFF334155);
+        }),
       ),
     );
   }

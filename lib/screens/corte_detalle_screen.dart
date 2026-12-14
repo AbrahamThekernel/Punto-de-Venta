@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/caja_store.dart';
 import '../data/cortes_store.dart';
 import '../data/data.dart';
+import '../data/ventas_store.dart';
 import '../services/corte_pdf.dart';
 import '../services/ticket_printer.dart';
 import '../theme/app_theme.dart';
@@ -75,7 +76,10 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            ScreenHeader(title: 'CORTE #${widget.corte.id}'),
+            ScreenHeader(
+              title: 'CORTE #${widget.corte.id}',
+              subtitle: 'Resumen, arqueo, reporte PDF y reimpresión de tickets',
+            ),
             Expanded(
               child: _cargando
                   ? const Center(child: CircularProgressIndicator())
@@ -90,82 +94,88 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
   }
 
   Widget _errorWidget() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 42,
-              color: AppColors.blue,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _error ?? 'No se pudo cargar el corte.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white : AppColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(onPressed: _cargar, child: const Text('REINTENTAR')),
-          ],
-        ),
+    return EmptyState(
+      icon: Icons.cloud_off_outlined,
+      title: 'No se pudo cargar el corte',
+      subtitle: _error ?? 'Inténtalo de nuevo más tarde.',
+      action: FilledButton.icon(
+        onPressed: _cargar,
+        icon: const Icon(Icons.refresh, size: 18),
+        label: const Text('REINTENTAR'),
       ),
     );
   }
 
   Widget _contenido(CorteDetalle detalle) {
     final corte = detalle.corte;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
       children: [
         _ResumenCorte(corte: corte),
         const SizedBox(height: 16),
-        ElevatedButton.icon(
-          onPressed: _generandoPdf ? null : _descargarPdf,
-          icon: _generandoPdf
-              ? const SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: Colors.white,
+        SectionCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'DESCARGAR REPORTE',
+                    style: const TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: AppColors.gray,
+                    ),
                   ),
-                )
-              : const Icon(Icons.picture_as_pdf_outlined),
-          label: Text(
-            _generandoPdf ? 'GENERANDO PDF…' : 'DESCARGAR REPORTE PDF',
+                  FilledButton.icon(
+                    onPressed: _generandoPdf ? null : _descargarPdf,
+                    icon: _generandoPdf
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: Text(
+                      _generandoPdf ? 'GENERANDO PDF…' : 'DESCARGAR PDF',
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 24),
         Text(
           'VENTAS DEL CORTE (${detalle.ventas.length})',
-          style: TextStyle(
+          style: const TextStyle(
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w900,
             letterSpacing: 0.8,
-            color: isDark ? Colors.white : AppColors.navy,
+            color: AppColors.navy,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           'Toca una venta para ver los productos, la cantidad y el precio.',
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 11.5,
-            color: isDark ? AppColors.paleBlue : AppColors.textMuted,
+            color: AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 12),
         if (detalle.ventas.isEmpty)
-          const SectionCard(
-            child: Text(
-              'Este corte no tiene ventas registradas.',
-              style: TextStyle(color: AppColors.textMuted),
-            ),
+          EmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'Sin ventas en este corte',
+            subtitle: 'No hay movimientos registrados para mostrar.',
           )
         else
           for (final venta in detalle.ventas) ...[
@@ -202,65 +212,64 @@ class _ResumenCorte extends StatelessWidget {
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'RESUMEN DEL CORTE',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _Dato(etiqueta: 'Fecha', valor: _fecha(corte.fecha)),
-              _Dato(
-                etiqueta: 'Periodo',
-                valor:
-                    '${_hora(corte.apertura)} a '
-                    '${corte.cierre == null ? '—' : _hora(corte.cierre!)}',
-              ),
-              if (corte.usuario.isNotEmpty)
-                _Dato(etiqueta: 'Cerró', valor: corte.usuario),
-              const Divider(height: 20),
-              _Dato(
-                etiqueta: 'Fondo inicial',
-                valor: formatearMoneda(corte.fondoInicial),
-              ),
-              _Dato(
-                etiqueta: 'Ventas cobradas',
-                valor: formatearMoneda(corte.totalVentas),
-                destacado: true,
-              ),
-              _Dato(
-                etiqueta: 'Surtidos',
-                valor: formatearMoneda(corte.totalSurtidos),
-              ),
-              _Dato(
-                etiqueta: 'Saldo (ventas − surtidos)',
-                valor: formatearMoneda(corte.saldo),
-                destacado: true,
-              ),
-            ],
+        const Text(
+          'RESUMEN DEL CORTE',
+          style: TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+            color: AppColors.gray,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: MetricCard(
+                label: 'VENTAS COBRADAS',
+                value: formatearMoneda(corte.totalVentas),
+                icon: Icons.attach_money,
+                color: AppColors.blue,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: MetricCard(
+                label: 'SURTIDOS',
+                value: formatearMoneda(corte.totalSurtidos),
+                icon: Icons.inventory_2_outlined,
+                color: AppColors.amber,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: MetricCard(
+                label: 'SALDO',
+                value: formatearMoneda(corte.saldo),
+                icon: Icons.account_balance_wallet_outlined,
+                color: AppColors.green,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         SectionCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'VENTAS POR MEDIO DE PAGO',
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
-                  color: AppColors.navy,
+                  color: AppColors.gray,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               for (final medio in corte.totalesPorMedio.keys)
                 _Dato(
                   etiqueta: '${medio.label} (${corte.conteo(medio)})',
@@ -275,20 +284,26 @@ class _ResumenCorte extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         SectionCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'ARQUEO DE EFECTIVO',
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
-                  color: AppColors.navy,
+                  color: AppColors.gray,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              _Dato(
+                etiqueta: 'Fondo inicial',
+                valor: formatearMoneda(corte.fondoInicial),
+              ),
               _Dato(
                 etiqueta: 'Efectivo esperado',
                 valor: formatearMoneda(corte.efectivoEsperado),
@@ -300,14 +315,14 @@ class _ResumenCorte extends StatelessWidget {
                     : formatearMoneda(corte.efectivoContado!),
                 destacado: true,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: colorDiferencia.withValues(alpha: 0.18),
+                  color: colorDiferencia.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: colorDiferencia, width: 1.2),
                 ),
@@ -317,6 +332,7 @@ class _ResumenCorte extends StatelessWidget {
                     Text(
                       textoDiferencia,
                       style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.8,
                         color: AppColors.navy,
@@ -328,6 +344,7 @@ class _ResumenCorte extends StatelessWidget {
                           ? '—'
                           : formatearMoneda(diferencia.abs()),
                       style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w900,
                         color: AppColors.navy,
                         fontSize: 16,
@@ -389,185 +406,233 @@ class _VentaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esDevolucion = venta.concepto != 'VENTA';
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.blue.withValues(alpha: 0.12)),
-        ),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          iconColor: AppColors.blue,
-          collapsedIconColor: AppColors.blue,
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '#${venta.folio} · ${_hora(venta.fecha)}'
-                  '${esDevolucion ? ' · ${venta.concepto}' : ''}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: esDevolucion ? AppColors.coral : AppColors.navy,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-              Text(
-                formatearMoneda(venta.total),
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: esDevolucion ? AppColors.coral : AppColors.blue,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          subtitle: Text(
-            esDevolucion
-                ? '${venta.medio.label} · reembolso · '
-                      '${_piezas(venta.piezas * -1)}'
-                : '${venta.medio.label} · ${_piezas(venta.piezas)}',
-            style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-          ),
+    final colorEstado = esDevolucion ? AppColors.coral : AppColors.blue;
+
+    return SectionCard(
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        iconColor: colorEstado,
+        collapsedIconColor: colorEstado,
+        title: Row(
           children: [
-            if (venta.lineas.isEmpty)
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(top: 4, bottom: 4),
-                  child: Text(
-                    'Pago registrado sin detalle de productos.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              )
-            else ...[
-              const Divider(height: 12),
-              const Row(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    flex: 5,
-                    child: Text(
-                      'PRODUCTO',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textMuted,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      'CANT. × PRECIO',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textMuted,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      'IMPORTE',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textMuted,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              for (final linea in venta.lineas)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
+                  Row(
                     children: [
-                      Expanded(
-                        flex: 5,
-                        child: Text(
-                          linea.producto,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.navy,
-                          ),
+                      Text(
+                        '#${venta.folio}',
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                          fontSize: 14,
                         ),
                       ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          '${linea.cantidad.abs()} × ${formatearMoneda(linea.precioUnitario)}',
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          formatearMoneda(linea.subtotal.abs()),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
-                          ),
-                        ),
+                      const SizedBox(width: 8),
+                      StatusChip(
+                        estado: esDevolucion
+                            ? venta.concepto == 'CANCELACION'
+                                ? EstadoVenta.cancelada
+                                : EstadoVenta.parcial
+                            : EstadoVenta.completada,
+                        size: 10,
                       ),
                     ],
                   ),
-                ),
-              const Divider(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'TOTAL DE LA VENTA',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
-                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    formatearMoneda(venta.total),
+                    '${_hora(venta.fecha)} · ${venta.medio.label}',
                     style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.blue,
+                      fontFamily: 'Roboto',
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
-              const Divider(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _reimprimir(context),
-                  icon: const Icon(Icons.print_outlined, size: 18),
-                  label: const Text('REIMPRIMIR TICKET'),
-                ),
+            ),
+            Text(
+              formatearMoneda(venta.total.abs()),
+              style: TextStyle(
+                fontFamily: 'Roboto',
+                fontWeight: FontWeight.w900,
+                color: colorEstado,
+                fontSize: 14,
               ),
-            ],
+            ),
           ],
         ),
+        subtitle: Text(
+          esDevolucion
+              ? 'Reembolso · ${_piezas(venta.piezas.abs())} pieza(s)'
+              : '${_piezas(venta.piezas)} pieza(s)',
+          style: const TextStyle(
+            fontFamily: 'Roboto',
+            fontSize: 11,
+            color: AppColors.textMuted,
+          ),
+        ),
+        children: [
+          if (venta.lineas.isEmpty)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(
+                  'Pago registrado sin detalle de productos.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            const Divider(height: 16),
+            const Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: Text(
+                    'PRODUCTO',
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textMuted,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    'CANT. × PRECIO',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textMuted,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    'IMPORTE',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textMuted,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final linea in venta.lineas)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Text(
+                        linea.producto,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 12,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        '${linea.cantidad.abs()} × ${formatearMoneda(linea.precioUnitario)}',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        formatearMoneda(linea.subtotal.abs()),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Divider(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'TOTAL',
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                Text(
+                  formatearMoneda(venta.total.abs()),
+                  style: const TextStyle(
+                    fontFamily: 'Roboto',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.blue,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => _reimprimir(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colorEstado,
+                  side: BorderSide(color: colorEstado, width: 1.2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                ),
+                icon: const Icon(Icons.print_outlined, size: 16),
+                label: const Text(
+                  'REIMPRIMIR TICKET',
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -595,6 +660,7 @@ class _Dato extends StatelessWidget {
             child: Text(
               etiqueta,
               style: TextStyle(
+                fontFamily: 'Roboto',
                 fontSize: 11.5,
                 fontWeight: destacado ? FontWeight.w700 : FontWeight.w500,
                 color: destacado ? AppColors.navy : AppColors.textMuted,
@@ -606,6 +672,7 @@ class _Dato extends StatelessWidget {
             valor,
             textAlign: TextAlign.right,
             style: TextStyle(
+              fontFamily: 'Roboto',
               fontSize: destacado ? 14 : 12,
               fontWeight: destacado ? FontWeight.w900 : FontWeight.w700,
               color: destacado ? AppColors.blue : AppColors.navy,
@@ -620,11 +687,6 @@ class _Dato extends StatelessWidget {
 String _dos(int valor) => valor.toString().padLeft(2, '0');
 
 String _piezas(int total) => total == 1 ? '1 pieza' : '$total piezas';
-
-String _fecha(DateTime fecha) {
-  final local = fecha.toLocal();
-  return '${_dos(local.day)}/${_dos(local.month)}/${local.year}';
-}
 
 String _hora(DateTime fecha) {
   final local = fecha.toLocal();

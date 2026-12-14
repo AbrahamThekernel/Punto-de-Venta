@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/usuarios.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'home_screen.dart';
 
 /// Pantalla para crear una cuenta nueva y entrar de inmediato.
@@ -95,10 +96,10 @@ class _RegistroScreenState extends State<RegistroScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: AppColors.navyDark,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -115,184 +116,181 @@ class _RegistroScreenState extends State<RegistroScreen> {
                 'CREAR CUENTA',
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               const Text(
                 'REGÍSTRATE PARA USAR LA APP',
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: 'Roboto',
                   color: AppColors.blueLight,
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
                 ),
               ),
-              const SizedBox(height: 32),
-              _CampoOscuro(
-                controller: _nombre,
-                label: 'NOMBRE COMPLETO',
-                icon: Icons.badge_outlined,
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 18),
-              _CampoOscuro(
-                controller: _usuario,
-                label: 'USUARIO',
-                icon: Icons.person_outline,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-              ),
-              const SizedBox(height: 18),
-              _CampoOscuro(
-                controller: _contrasena,
-                label: 'CONTRASEÑA',
-                icon: Icons.lock_outline,
-                obscureText: !_verContrasena,
-                textInputAction: TextInputAction.next,
-                suffixIcon: IconButton(
-                  onPressed: () =>
-                      setState(() => _verContrasena = !_verContrasena),
-                  icon: Icon(
-                    _verContrasena
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    color: AppColors.blueLight,
-                    size: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              _CampoOscuro(
-                controller: _confirmar,
-                label: 'CONFIRMAR CONTRASEÑA',
-                icon: Icons.lock_reset_outlined,
-                obscureText: !_verContrasena,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _registrar(),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'La cuenta nueva se crea con permisos de USUARIO: pagos, '
-                'corte de caja e historial de cortes.',
-                style: TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 24),
+              SectionCard(
+                color: AppColors.navy,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.error_outline,
-                      color: AppColors.coral,
-                      size: 18,
+                    AppTextField(
+                      controller: _nombre,
+                      label: 'NOMBRE COMPLETO',
+                      hint: 'Ej: Ana Pérez',
+                      prefixIcon: const Icon(
+                        Icons.badge_outlined,
+                        color: AppColors.blueLight,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(
-                          color: AppColors.coral,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: _usuario,
+                      label: 'USUARIO',
+                      hint: 'Ej: ana.perez',
+                      prefixIcon: const Icon(
+                        Icons.person_outline,
+                        color: AppColors.blueLight,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: _contrasena,
+                      label: 'CONTRASEÑA',
+                      hint: '••••••••',
+                      prefixIcon: const Icon(
+                        Icons.lock_outline,
+                        color: AppColors.blueLight,
+                      ),
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            setState(() => _verContrasena = !_verContrasena),
+                        icon: Icon(
+                          _verContrasena
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: AppColors.blueLight,
+                          size: 20,
                         ),
+                      ),
+                      obscureText: !_verContrasena,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: _confirmar,
+                      label: 'CONFIRMAR CONTRASEÑA',
+                      hint: '••••••••',
+                      prefixIcon: const Icon(
+                        Icons.lock_reset_outlined,
+                        color: AppColors.blueLight,
+                      ),
+                      obscureText: !_verContrasena,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => _registrar(),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.coral,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                fontFamily: 'Roboto',
+                                color: AppColors.coral,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    FilledButton(
+                      onPressed: _cargando ? null : _registrar,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: _cargando
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'REGISTRARME',
+                              style: TextStyle(
+                                fontFamily: 'Roboto',
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextButton(
+                      onPressed:
+                          _cargando ? null : () => Navigator.of(context).maybePop(),
+                      child: const Text(
+                        'YA TENGO CUENTA',
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          color: AppColors.blueLight,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'La cuenta nueva se crea con permisos de USUARIO: pagos, '
+                      'corte de caja e historial de cortes.',
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        color: Colors.white70,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 28),
-              ElevatedButton(
-                onPressed: _cargando ? null : _registrar,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: _cargando
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'REGISTRARME',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 14),
-              TextButton(
-                onPressed:
-                    _cargando ? null : () => Navigator.of(context).maybePop(),
-                child: const Text(
-                  'YA TENGO CUENTA',
-                  style: TextStyle(
-                    color: AppColors.blueLight,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CampoOscuro extends StatelessWidget {
-  const _CampoOscuro({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.obscureText = false,
-    this.textInputAction,
-    this.autocorrect = true,
-    this.suffixIcon,
-    this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final bool obscureText;
-  final TextInputAction? textInputAction;
-  final bool autocorrect;
-  final Widget? suffixIcon;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      obscureText: obscureText,
-      autocorrect: autocorrect,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: AppColors.blueLight),
-        prefixIcon: Icon(icon, color: AppColors.blueLight),
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: AppColors.navyLight,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.blueLight, width: 1.6),
         ),
       ),
     );

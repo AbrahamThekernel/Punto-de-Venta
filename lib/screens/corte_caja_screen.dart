@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/caja_store.dart';
 import '../data/data.dart';
+import '../design/app_design.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -142,7 +143,10 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'CORTE DE CAJA'),
+            ScreenHeader(
+              title: 'CORTE DE CAJA',
+              subtitle: 'Resumen del turno, arqueo de efectivo y cierre',
+            ),
             Expanded(
               child: ListenableBuilder(
                 listenable: _caja,
@@ -157,7 +161,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                     const SizedBox(height: 18),
                     _buildMovimientos(),
                     const SizedBox(height: 24),
-                    ElevatedButton(
+                    FilledButton(
                       onPressed: _montoContado == null ? null : _cerrar,
                       child: const Text('CERRAR CORTE'),
                     ),
@@ -178,29 +182,25 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
   /// Construye el resumen con la hora de apertura y el número de pagos.
   Widget _buildResumen() {
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              'Pagos registrados desde las ${_hora(_caja.apertura)}:',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.navy,
-              ),
+            child: MetricCard(
+              label: 'PAGOS REGISTRADOS',
+              value: '${_caja.numPagos}',
+              icon: Icons.receipt_outlined,
+              color: AppColors.blue,
+              subtitle: 'Desde las ${_hora(_caja.apertura)}',
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.coral,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '[${_caja.numPagos}]',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppColors.navy,
-              ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: MetricCard(
+              label: 'TOTAL VENTAS',
+              value: formatearMoneda(_caja.totalVentas),
+              icon: Icons.attach_money,
+              color: AppColors.green,
             ),
           ),
         ],
@@ -211,15 +211,17 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
   /// Construye el desglose de ventas por cada medio de pago.
   Widget _buildDesglose() {
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'VENTAS POR MEDIO DE PAGO',
             style: TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: AppColors.navy,
+              letterSpacing: 1.1,
+              color: AppColors.gray,
             ),
           ),
           const SizedBox(height: 12),
@@ -228,20 +230,33 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  Icon(medio.icon, color: AppColors.blue, size: 20),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.blueLight.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+                    ),
+                    child: Icon(
+                      medio.icon,
+                      color: AppColors.blue,
+                      size: 18,
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       '${medio.label} (${_caja.conteoPorMedio(medio)})',
                       style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w600,
-                        color: AppColors.navy,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ),
                   Text(
                     formatearMoneda(_caja.totalPorMedio(medio)),
                     style: const TextStyle(
+                      fontFamily: 'Roboto',
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
                     ),
@@ -256,6 +271,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                 child: Text(
                   'TOTAL DE VENTAS',
                   style: TextStyle(
+                    fontFamily: 'Roboto',
                     fontWeight: FontWeight.w900,
                     letterSpacing: 1,
                     color: AppColors.navy,
@@ -265,6 +281,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
               Text(
                 formatearMoneda(_caja.totalVentas),
                 style: const TextStyle(
+                  fontFamily: 'Roboto',
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                   color: AppColors.blue,
@@ -279,42 +296,42 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
   /// Construye el arqueo de efectivo con el cálculo de sobrante o faltante.
   Widget _buildArqueo() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final esperado = _caja.efectivoEsperado;
     final contado = _montoContado;
     final diferencia = contado == null ? null : contado - esperado;
 
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'ARQUEO DE EFECTIVO',
             style: TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: AppColors.navy,
+              letterSpacing: 1.1,
+              color: AppColors.gray,
             ),
           ),
-          const SizedBox(height: 14),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             controller: _fondo,
+            label: 'Fondo inicial de caja',
+            hint: '0.00',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
             onSubmitted: (_) => _guardarFondo(),
-            decoration: const InputDecoration(
-              labelText: 'Fondo inicial de caja',
-              prefixText: '\$ ',
-            ),
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
+            child: FilledButton.icon(
               onPressed: _guardarFondo,
-              icon: const Icon(Icons.save_outlined, size: 18),
+              icon: const Icon(Icons.save_outlined, size: 16),
               label: const Text('GUARDAR FONDO'),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           _FilaDato(
             etiqueta: 'Efectivo cobrado',
             valor: formatearMoneda(_caja.totalPorMedio(MedioPago.efectivo)),
@@ -324,43 +341,39 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
             valor: formatearMoneda(esperado),
             destacado: true,
           ),
-          // MEJORA U4: explica de dónde sale el efectivo esperado para evitar
-          // confusiones entre fondo inicial y ventas cobradas en efectivo.
           Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 6),
             child: Text(
               'Fondo inicial + ventas cobradas en efectivo.',
-              style: TextStyle(
-                color: isDark ? AppColors.paleBlue : AppColors.textMuted,
+              style: const TextStyle(
                 fontSize: 11,
+                color: AppColors.textMuted,
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             controller: _contado,
+            label: 'Efectivo contado',
+            hint: '0.00',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefixIcon: const Icon(Icons.attach_money),
             onChanged: (_) => setState(() {}),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : AppColors.navy,
-            ),
-            decoration: const InputDecoration(
-              labelText: 'Efectivo contado',
-              prefixText: '\$ ',
-              hintText: '0.00',
-            ),
           ),
-          if (diferencia != null) ...[
-            const SizedBox(height: 14),
+          if (diferencia != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: diferencia == 0
-                    ? AppColors.blue.withValues(alpha: 0.1)
-                    : AppColors.coral,
-                borderRadius: BorderRadius.circular(14),
+                    ? AppColors.greenLight
+                    : AppColors.coralLight,
+                borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+                border: Border.all(
+                  color: diferencia == 0
+                      ? AppColors.green
+                      : AppColors.coral,
+                  width: 1.2,
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -372,52 +385,52 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                         ? 'SOBRANTE'
                         : 'FALTANTE',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontFamily: 'Roboto',
+                      fontWeight: FontWeight.w900,
                       letterSpacing: 1.2,
-                      color: diferencia == 0 ? AppColors.blue : AppColors.navy,
+                      color: diferencia == 0 ? AppColors.green : AppColors.coral,
+                      fontSize: 12,
                     ),
                   ),
                   Text(
                     formatearMoneda(diferencia.abs()),
                     style: TextStyle(
+                      fontFamily: 'Roboto',
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
-                      color: diferencia == 0 ? AppColors.blue : AppColors.navy,
+                      color: diferencia == 0 ? AppColors.green : AppColors.coral,
                     ),
                   ),
                 ],
               ),
             ),
           ],
-        ],
-      ),
-    );
+        ),
+      );
   }
 
   /// Construye la lista de los últimos pagos registrados en el turno.
   Widget _buildMovimientos() {
-    // NUEVO: colores de los textos que están directamente sobre el fondo.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final recientes = _caja.pagos.reversed.take(8).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Últimos movimientos',
+        const Text(
+          'ÚLTIMOS MOVIMIENTOS',
           style: TextStyle(
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : AppColors.navy,
-            letterSpacing: 1,
+            letterSpacing: 1.1,
+            color: AppColors.gray,
           ),
         ),
         const SizedBox(height: 12),
         if (recientes.isEmpty)
-          const SectionCard(
-            child: Text(
-              'Aún no hay pagos registrados en este turno.',
-              style: TextStyle(color: AppColors.textMuted),
-            ),
+          EmptyState(
+            icon: Icons.receipt_outlined,
+            title: 'Sin pagos en este turno',
+            subtitle: 'Los pagos aparecerán aquí a medida que los registres.',
           )
         else
           for (final pago in recientes)
@@ -426,15 +439,24 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(AppDesign.radiusLg),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    pago.medio.icon,
-                    color: pago.esReembolso ? AppColors.coral : AppColors.blue,
-                    size: 20,
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: pago.esReembolso
+                          ? AppColors.coralLight
+                          : AppColors.blueLight,
+                      borderRadius: BorderRadius.circular(AppDesign.radiusMd),
+                    ),
+                    child: Icon(
+                      pago.medio.icon,
+                      color: pago.esReembolso ? AppColors.coral : AppColors.blue,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -443,6 +465,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                       '${pago.medio.label}'
                       '${pago.esReembolso ? ' · ${pago.concepto}' : ''}',
                       style: const TextStyle(
+                        fontFamily: 'Roboto',
                         fontWeight: FontWeight.w700,
                         color: AppColors.navy,
                       ),
@@ -451,10 +474,11 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                   Text(
                     formatearMoneda(pago.total),
                     style: TextStyle(
+                      fontFamily: 'Roboto',
                       fontWeight: FontWeight.w800,
                       color: pago.esReembolso
                           ? AppColors.coral
-                          : AppColors.blue,
+                          : AppColors.green,
                     ),
                   ),
                 ],
@@ -466,21 +490,66 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
 
   /// Muestra un resumen del último corte cerrado.
   Widget _buildUltimoCorte(CorteCerrado corte) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final dif = corte.diferencia;
     final estado = dif == 0
         ? 'cuadrado'
         : dif > 0
         ? 'sobrante ${formatearMoneda(dif)}'
         : 'faltante ${formatearMoneda(dif.abs())}';
+    final estadoColor = dif == 0 ? AppColors.green : AppColors.amber;
 
-    return Text(
-      'Último corte: ${_hora(corte.cierre)} · '
-      '${formatearMoneda(corte.totalVentas)} en ventas · $estado',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: isDark ? AppColors.paleBlue : AppColors.textMuted,
-        fontSize: 12,
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(
+            Icons.history_outlined,
+            color: AppColors.gray,
+            size: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ÚLTIMO CORTE',
+                  style: const TextStyle(
+                    fontFamily: 'Roboto',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textMuted,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_hora(corte.cierre)} · ${formatearMoneda(corte.totalVentas)} en ventas · $estado',
+                  style: const TextStyle(
+                    fontFamily: 'Roboto',
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                estado,
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: estadoColor,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

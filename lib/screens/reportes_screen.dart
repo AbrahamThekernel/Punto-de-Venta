@@ -48,20 +48,75 @@ class _ReportesScreenState extends State<ReportesScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('REPORTE DE $periodo'),
-          content: SingleChildScrollView(
-            child: Text(
-              'Ventas registradas: $numVentas\n'
-              'Total vendido: ${formatearMoneda(totalVentas)}\n'
-              'Total de surtidos: ${formatearMoneda(totalSurtidos)}\n'
-              'Saldo: ${formatearMoneda(saldo)}'
-              '${lineasTop.isEmpty ? '' : '\n\nPRODUCTOS MÁS VENDIDOS\n$lineasTop'}',
+          title: Text(
+            'REPORTE DE $periodo',
+            style: const TextStyle(
+              fontFamily: 'Roboto',
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          content: SizedBox(
+            width: 300,
+            child: SectionCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _FilaReporte(
+                    etiqueta: 'Ventas registradas',
+                    valor: '$numVentas',
+                  ),
+                  _FilaReporte(
+                    etiqueta: 'Total vendido',
+                    valor: formatearMoneda(totalVentas),
+                  ),
+                  _FilaReporte(
+                    etiqueta: 'Total de surtidos',
+                    valor: formatearMoneda(totalSurtidos),
+                  ),
+                  _FilaReporte(
+                    etiqueta: 'Saldo',
+                    valor: formatearMoneda(saldo),
+                    destacado: true,
+                  ),
+                  if (lineasTop.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'PRODUCTOS MÁS VENDIDOS',
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.gray,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      lineasTop,
+                      style: const TextStyle(
+                        fontFamily: 'Roboto',
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('CERRAR'),
+              child: const Text(
+                'CERRAR',
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -78,98 +133,171 @@ class _ReportesScreenState extends State<ReportesScreen> {
   /// Construye el formulario para elegir el periodo del reporte.
   @override
   Widget build(BuildContext context) {
-    // NUEVO: colores de los textos que están directamente sobre el fondo.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'REPORTES'),
+            ScreenHeader(
+              title: 'REPORTES',
+              subtitle: 'Resumen de ventas por periodo',
+            ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  Text(
-                    'REPORTES LISTOS PARA IMPRIMIR',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                      color: isDark ? AppColors.paleBlue : AppColors.blue,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Text(
-                    '¿CUÁL ES EL PERIODO DE REPORTES QUE NECESITA?',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                      color: isDark ? Colors.white : AppColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
                   SectionCard(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'SELECCIONE EL PERIODO',
+                          'REPORTES LISTOS PARA IMPRIMIR',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                            color: AppColors.gray,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          '¿CUÁL ES EL PERIODO DE REPORTES QUE NECESITA?',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Roboto',
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+                            letterSpacing: 1,
                             color: AppColors.navy,
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        DropdownButtonFormField<String>(
-                          initialValue: _periodo,
-                          isExpanded: true,
-                          // NUEVO: el texto del campo y su ayuda se adaptan al
-                          // modo oscuro para mantener el contraste.
-                          style: TextStyle(
-                            color: isDark ? Colors.white : AppColors.navy,
-                          ),
-                          hint: Text(
-                            'Seleccione...',
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppColors.paleBlue
-                                  : AppColors.textMuted,
-                            ),
-                          ),
-                          items: [
-                            for (final periodo in periodosReporte)
-                              DropdownMenuItem(
-                                value: periodo,
-                                child: Text(periodo),
+                        const SizedBox(height: 20),
+                        SectionCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'SELECCIONE EL PERIODO',
+                                style: TextStyle(
+                                  fontFamily: 'Roboto',
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.1,
+                                  color: AppColors.gray,
+                                ),
                               ),
-                          ],
-                          onChanged: (valor) =>
-                              setState(() => _periodo = valor),
+                              const SizedBox(height: 10),
+                              DropdownButtonFormField<String>(
+                                value: _periodo,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Periodo',
+                                  hintText: 'Seleccione...',
+                                ),
+                                items: [
+                                  for (final periodo in periodosReporte)
+                                    DropdownMenuItem(
+                                      value: periodo,
+                                      child: Text(
+                                        periodo,
+                                        style: const TextStyle(
+                                          fontFamily: 'Roboto',
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (valor) =>
+                                    setState(() => _periodo = valor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed:
+                                _periodo == null || _generando
+                                ? null
+                                : _generar,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.blue,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _generando
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'GENERAR REPORTE',
+                                    style: TextStyle(
+                                      fontFamily: 'Roboto',
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 32),
-                  ElevatedButton(
-                    onPressed: _periodo == null || _generando ? null : _generar,
-                    child: _generando
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('ACEPTAR'),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _FilaReporte extends StatelessWidget {
+  const _FilaReporte({
+    required this.etiqueta,
+    required this.valor,
+    this.destacado = false,
+  });
+
+  final String etiqueta;
+  final String valor;
+  final bool destacado;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            etiqueta,
+            style: TextStyle(
+              fontFamily: 'Roboto',
+              fontSize: 12,
+              fontWeight: destacado ? FontWeight.w800 : FontWeight.w600,
+              color: destacado ? AppColors.navy : AppColors.textSecondary,
+            ),
+          ),
+          Text(
+            valor,
+            style: TextStyle(
+              fontFamily: 'Roboto',
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: destacado ? AppColors.blue : AppColors.navy,
+            ),
+          ),
+        ],
       ),
     );
   }

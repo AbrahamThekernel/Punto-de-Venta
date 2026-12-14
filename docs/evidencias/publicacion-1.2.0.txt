@@ -12,6 +12,7 @@ Artefactos
     68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5
 
 Servicios publicados
+  Release: https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.2.0
   Web: https://punto-venta-web.punto-venta-api.workers.dev/
   API: https://punto-venta.punto-venta-api.workers.dev/api
   Salud: https://punto-venta.punto-venta-api.workers.dev/api/health

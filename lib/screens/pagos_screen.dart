@@ -178,8 +178,6 @@ class _PagosScreenState extends State<PagosScreen> {
   /// Construye la pantalla de pagos (formulario o confirmación).
   @override
   Widget build(BuildContext context) {
-    // CAMBIO: si el pago ya se registró, al regresar se devuelve el pago para
-    // que la pantalla de nueva venta descuente el inventario y guarde la venta.
     return PopScope(
       canPop: !_pagado,
       onPopInvokedWithResult: (didPop, result) {
@@ -192,8 +190,8 @@ class _PagosScreenState extends State<PagosScreen> {
           child: Column(
             children: [
               ScreenHeader(
-                title: 'MENÚ DE PAGOS',
-                // CAMBIO: el botón de regreso también devuelve el pago.
+                title: 'PAGOS',
+                subtitle: 'Selecciona el medio y registra el cobro',
                 onBack: () => Navigator.of(context).pop(_pago),
               ),
               Expanded(child: _pagado ? _buildExito() : _buildCobro()),
@@ -210,8 +208,6 @@ class _PagosScreenState extends State<PagosScreen> {
 
   /// Construye la vista para elegir el medio de pago y capturar los datos.
   Widget _buildCobro() {
-    // NUEVO: los títulos sobre el fondo oscuro se muestran en blanco.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Expanded(
@@ -222,24 +218,23 @@ class _PagosScreenState extends State<PagosScreen> {
               const SizedBox(height: 22),
               Text(
                 'ESCOJA EL MEDIO DE PAGO',
-                style: TextStyle(
+                style: const TextStyle(
+                  fontFamily: 'Roboto',
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: isDark ? Colors.white : AppColors.navy,
+                  letterSpacing: 1.1,
+                  color: AppColors.gray,
                 ),
               ),
-              // MEJORA U4: indica por qué el botón COBRAR puede estar
-              // deshabilitado y qué datos faltan capturar.
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 12),
-                child: Text(
-                  'Seleccione un medio y complete los datos para habilitar COBRAR.',
-                  style: TextStyle(
-                    color: isDark ? AppColors.paleBlue : AppColors.textMuted,
-                    fontSize: 11,
-                  ),
+              const SizedBox(height: 8),
+              Text(
+                'Seleccione un medio y complete los datos para habilitar COBRAR.',
+                style: const TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
                 ),
               ),
+              const SizedBox(height: 16),
               GridView.count(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
@@ -291,37 +286,31 @@ class _PagosScreenState extends State<PagosScreen> {
 
   /// Construye la captura de efectivo con montos rápidos y cálculo de cambio.
   Widget _buildEfectivo() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final recibido = _montoRecibido;
     final falta = widget.total - recibido;
 
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'PAGO CON EFECTIVO',
             style: TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: AppColors.navy,
+              letterSpacing: 1.1,
+              color: AppColors.gray,
             ),
           ),
-          const SizedBox(height: 14),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             controller: _recibido,
+            label: 'Monto recibido',
+            hint: '0.00',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefixIcon: const Icon(Icons.attach_money),
             onChanged: (_) => setState(() {}),
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : AppColors.navy,
-            ),
-            decoration: const InputDecoration(
-              labelText: 'Monto recibido',
-              prefixText: '\$ ',
-              hintText: '0.00',
-            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -340,31 +329,21 @@ class _PagosScreenState extends State<PagosScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          // CAMBIO: en modo oscuro el faltante se marca con fondo rojo.
-          if (recibido > 0 && falta > 0)
-            _FilaResultado(
-              etiqueta: 'FALTAN',
-              valor: formatearMoneda(falta),
-              color: isDark ? Colors.white : AppColors.textMuted,
-              fondo: isDark
-                  ? AppColors.darkError
-                  : AppColors.border.withValues(alpha: 0.5),
-            )
-          // CAMBIO: con monto exacto el fondo es verde; si hay cambio por
-          // devolver, el fondo es azul pálido.
-          else if (recibido >= widget.total)
-            _FilaResultado(
-              etiqueta: 'CAMBIO',
-              valor: formatearMoneda(_cambio),
-              color: isDark
-                  ? (_cambio == 0 ? Colors.white : AppColors.navy)
-                  : AppColors.navy,
-              fondo: isDark
-                  ? (_cambio == 0
-                      ? AppColors.darkSuccess
-                      : AppColors.paleBlue)
-                  : AppColors.coral,
+          if (recibido > 0 && falta > 0) ...[
+            MetricCard(
+              label: 'FALTAN',
+              value: formatearMoneda(falta),
+              icon: Icons.remove_circle_outline,
+              color: AppColors.coral,
             ),
+          ] else if (recibido >= widget.total) ...[
+            MetricCard(
+              label: 'CAMBIO',
+              value: formatearMoneda(_cambio),
+              icon: Icons.add_circle_outline,
+              color: _cambio == 0 ? AppColors.green : AppColors.blue,
+            ),
+          ],
         ],
       ),
     );
@@ -373,18 +352,20 @@ class _PagosScreenState extends State<PagosScreen> {
   /// Construye la captura de datos para el pago con tarjeta.
   Widget _buildTarjeta() {
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'PAGO CON TARJETA',
             style: TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: AppColors.navy,
+              letterSpacing: 1.1,
+              color: AppColors.gray,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('DÉBITO')),
@@ -395,21 +376,25 @@ class _PagosScreenState extends State<PagosScreen> {
             onSelectionChanged: (valor) =>
                 setState(() => _esCredito = valor.first),
           ),
-          const SizedBox(height: 14),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             controller: _referencia,
+            label: 'Autorización / últimos 4 dígitos (opcional)',
+            hint: '1234',
             keyboardType: TextInputType.number,
             maxLength: 6,
-            decoration: const InputDecoration(
-              labelText: 'Autorización / últimos 4 dígitos (opcional)',
-              counterText: '',
-            ),
+            prefixIcon: const Icon(Icons.confirmation_number),
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Cobre en la terminal y confirme aquí cuando sea aprobado. '
+          Text(
+            'Cobre en la terminal y confirme aquí cuando sea aprobada. '
             'Nunca capture el número completo de la tarjeta.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: const TextStyle(
+              fontFamily: 'Roboto',
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
@@ -423,28 +408,35 @@ class _PagosScreenState extends State<PagosScreen> {
     required String etiqueta,
   }) {
     return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             titulo,
             style: const TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: AppColors.navy,
+              letterSpacing: 1.1,
+              color: AppColors.gray,
             ),
           ),
-          const SizedBox(height: 14),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             controller: _referencia,
-            onChanged: (_) => setState(() {}),
+            label: etiqueta,
+            hint: 'Ej: REF123456',
             textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(labelText: etiqueta),
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),
           Text(
             ayuda,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: const TextStyle(
+              fontFamily: 'Roboto',
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
@@ -753,53 +745,6 @@ class _ChipMonto extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-      ),
-    );
-  }
-}
-
-class _FilaResultado extends StatelessWidget {
-  const _FilaResultado({
-    required this.etiqueta,
-    required this.valor,
-    required this.color,
-    required this.fondo,
-  });
-
-  final String etiqueta;
-  final String valor;
-  final Color color;
-  final Color fondo;
-
-  /// Construye una fila que muestra un resultado (faltante o cambio).
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: fondo,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            etiqueta,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: color,
-            ),
-          ),
-          Text(
-            valor,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              color: color,
-            ),
-          ),
-        ],
       ),
     );
   }
