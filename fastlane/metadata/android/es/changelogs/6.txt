@@ -1,0 +1,4 @@
+Filtros y búsqueda de ventas por folio, producto, usuario, periodo, medio de pago y estado.
+Reimpresión de tickets de venta y de cortes cerrados.
+Devoluciones parciales y cancelaciones con motivo, reposición de stock y reembolso en el corte abierto.
+Búsqueda en el historial de cortes anteriores.

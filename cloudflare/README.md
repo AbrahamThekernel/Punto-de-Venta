@@ -9,6 +9,9 @@ Es el mismo contrato que `server/src/index.js` (Node), pero con:
   incluye dos cortes cerrados con ventas para el historial.
 - Modo demo (`DEMO_MODE=true`) con las cuentas `demo` y `demo.caja` y
   autorregistro de cuentas `USUARIO`.
+- Devoluciones y cancelaciones como movimientos negativos ligados a la venta
+  original. El stock regresa al inventario y el reembolso se registra en el
+  corte abierto; las bases existentes migran solas al primer arranque.
 
 El plan gratuito de Cloudflare no pide tarjeta y alcanza de sobra para una demo
 (100 000 peticiones al día en Workers y 5 millones de filas leídas al día en D1).
@@ -138,8 +141,9 @@ node pruebas.mjs https://punto-venta-api.TU-SUBDOMINIO.workers.dev
 ```
 
 La prueba revisa salud, CORS, login demo, catálogo, surtido, venta, caja,
-historial de cortes, reporte y el bloqueo de la administración de usuarios.
-Añade `--registro` para probar también el autorregistro (deja una cuenta creada).
+historial de cortes, reporte, filtros de ventas, devolución parcial,
+cancelación y sus validaciones de error. Añade `--registro` para probar también
+el autorregistro (deja una cuenta creada).
 
 ## 8. Apuntar la app a la API publicada
 

@@ -35,9 +35,7 @@ class CortePdf {
           pw.SizedBox(height: 6),
           _totalesPorMedio(corte),
           pw.SizedBox(height: 18),
-          _tituloSeccion(
-            'VENTAS DEL CORTE (${detalle.ventas.length})',
-          ),
+          _tituloSeccion('VENTAS DEL CORTE (${detalle.ventas.length})'),
           pw.SizedBox(height: 6),
           if (detalle.ventas.isEmpty)
             pw.Text(
@@ -80,10 +78,8 @@ class CortePdf {
     final nombre =
         'corte_${detalle.corte.id}_${_fechaArchivo(detalle.corte.fecha)}.pdf';
 
-    Future<void> imprimir() => Printing.layoutPdf(
-      name: nombre,
-      onLayout: (_) async => bytes,
-    );
+    Future<void> imprimir() =>
+        Printing.layoutPdf(name: nombre, onLayout: (_) async => bytes);
 
     try {
       final compartido = await Printing.sharePdf(
@@ -245,11 +241,7 @@ class CortePdf {
     final filas = <List<String>>[
       ['Medio de pago', 'Pagos', 'Importe'],
       for (final entry in corte.totalesPorMedio.entries)
-        [
-          entry.key.label,
-          '${corte.conteo(entry.key)}',
-          _moneda(entry.value),
-        ],
+        [entry.key.label, '${corte.conteo(entry.key)}', _moneda(entry.value)],
       ['TOTAL', '${corte.numPagos}', _moneda(corte.totalVentas)],
     ];
 
@@ -270,7 +262,8 @@ class CortePdf {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                '#${venta.folio} · ${_hora(venta.fecha)} · ${venta.medioPago}',
+                '#${venta.folio} · ${_hora(venta.fecha)} · ${venta.medioPago}'
+                '${venta.concepto == 'VENTA' ? '' : ' · ${venta.concepto}'}',
                 style: pw.TextStyle(
                   fontSize: 9.5,
                   fontWeight: pw.FontWeight.bold,
@@ -330,10 +323,9 @@ class CortePdf {
       children: [
         for (var f = 0; f < filas.length; f++)
           pw.TableRow(
-            decoration:
-                encabezado && f == 0
-                    ? const pw.BoxDecoration(color: _azulClaro)
-                    : null,
+            decoration: encabezado && f == 0
+                ? const pw.BoxDecoration(color: _azulClaro)
+                : null,
             children: [
               for (var c = 0; c < filas[f].length; c++)
                 pw.Padding(
@@ -343,15 +335,12 @@ class CortePdf {
                   ),
                   child: pw.Text(
                     filas[f][c],
-                    textAlign: c == 0
-                        ? pw.TextAlign.left
-                        : pw.TextAlign.right,
+                    textAlign: c == 0 ? pw.TextAlign.left : pw.TextAlign.right,
                     style: pw.TextStyle(
                       fontSize: compacta ? 8 : 9,
-                      fontWeight:
-                          encabezado && f == 0
-                              ? pw.FontWeight.bold
-                              : pw.FontWeight.normal,
+                      fontWeight: encabezado && f == 0
+                          ? pw.FontWeight.bold
+                          : pw.FontWeight.normal,
                     ),
                   ),
                 ),

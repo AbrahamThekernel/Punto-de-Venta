@@ -4,6 +4,30 @@ Todas las versiones notables de Punto de Venta. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 versionado semántico.
 
+## [1.2.0+6] — 2026-12-13
+
+### Añadido
+- **Filtros y búsqueda de ventas.** La pantalla de ventas permite buscar por
+  folio, producto, usuario o medio de pago, y filtrar por periodo (hoy, 7 días,
+  mes, todo o rango personalizado), medio de pago y estado (completada, con
+  devolución o cancelada). El resumen muestra cantidad, total vendido, devuelto
+  y neto cobrado.
+- **Reimpresión de tickets.** Cada venta del historial y cada movimiento de un
+  corte cerrado se pueden reimprimir en formato de 80 mm con folio, fecha,
+  medio de pago, productos y total.
+- **Devoluciones parciales y cancelaciones.** Una venta puede devolver piezas
+  concretas o cancelarse por completo indicando un motivo. El movimiento se
+  guarda como una venta negativa ligada a la original, regresa el stock al
+  inventario y se refleja en el corte abierto sin modificar los cortes cerrados.
+- **Búsqueda en cortes anteriores.** El historial de cortes se puede filtrar
+  por número de corte, fecha o usuario.
+- Endpoints `GET /api/ventas/:id`, `POST /api/ventas/:id/devolucion` y
+  `POST /api/ventas/:id/cancelar`, tanto en la API local como en el Worker.
+- Columnas `ID_Venta_Origen` y `Motivo` en `Venta`, con migración automática
+  para bases existentes.
+- Pruebas de modelo para estados, piezas disponibles y filtros de ventas, y
+  escenarios de devolución/cancelación en la prueba de humo del Worker.
+
 ## [1.1.0+5] — 2026-12-13
 
 ### Añadido

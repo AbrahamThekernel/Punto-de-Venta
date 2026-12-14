@@ -8,19 +8,19 @@ enum MedioPago { efectivo, tarjeta, cartera, transferencia }
 extension MedioPagoInfo on MedioPago {
   /// Devuelve el nombre legible del medio de pago.
   String get label => switch (this) {
-        MedioPago.efectivo => 'EFECTIVO',
-        MedioPago.tarjeta => 'TARJETA',
-        MedioPago.cartera => 'CARTERA DIGITAL',
-        MedioPago.transferencia => 'TRANSFERENCIA',
-      };
+    MedioPago.efectivo => 'EFECTIVO',
+    MedioPago.tarjeta => 'TARJETA',
+    MedioPago.cartera => 'CARTERA DIGITAL',
+    MedioPago.transferencia => 'TRANSFERENCIA',
+  };
 
   /// Devuelve el ícono que representa al medio de pago.
   IconData get icon => switch (this) {
-        MedioPago.efectivo => Icons.payments_outlined,
-        MedioPago.tarjeta => Icons.credit_card,
-        MedioPago.cartera => Icons.account_balance_wallet_outlined,
-        MedioPago.transferencia => Icons.swap_horiz,
-      };
+    MedioPago.efectivo => Icons.payments_outlined,
+    MedioPago.tarjeta => Icons.credit_card,
+    MedioPago.cartera => Icons.account_balance_wallet_outlined,
+    MedioPago.transferencia => Icons.swap_horiz,
+  };
 }
 
 /// Convierte el nombre guardado en la tabla Metodo_Pago al enum de la app.
@@ -45,6 +45,7 @@ class PagoRegistrado {
     required this.fecha,
     required this.medio,
     required this.total,
+    this.concepto = 'VENTA',
     this.recibido,
     this.referencia,
     this.esCredito = false,
@@ -57,6 +58,12 @@ class PagoRegistrado {
 
   /// Lo que se cobró (lo que realmente entra a caja).
   final double total;
+
+  /// `VENTA`, `DEVOLUCION`, `CANCELACION` o `PAGO`.
+  final String concepto;
+
+  /// Indica si el movimiento saca dinero de la caja.
+  bool get esReembolso => concepto == 'DEVOLUCION' || concepto == 'CANCELACION';
 
   /// Solo efectivo: lo que entregó el cliente.
   final double? recibido;
@@ -77,13 +84,14 @@ class PagoRegistrado {
           (json['folio'] as num?)?.toInt() ??
           (json['id'] as num?)?.toInt() ??
           0,
-      fecha: (DateTime.tryParse(json['fecha']?.toString() ?? '') ??
-              DateTime.now())
-          .toLocal(),
+      fecha:
+          (DateTime.tryParse(json['fecha']?.toString() ?? '') ?? DateTime.now())
+              .toLocal(),
       medio: medioPagoDesdeNombre(
         json['medio']?.toString() ?? json['medioPago']?.toString(),
       ),
       total: (json['total'] as num?)?.toDouble() ?? 0,
+      concepto: json['concepto']?.toString() ?? 'VENTA',
       recibido: (json['recibido'] as num?)?.toDouble(),
       referencia: json['referencia']?.toString(),
       esCredito: json['esCredito'] as bool? ?? false,
@@ -135,9 +143,8 @@ class CorteCerrado {
             .toLocal();
     return CorteCerrado(
       apertura: apertura,
-      cierre:
-          (DateTime.tryParse(json['cierre']?.toString() ?? '') ?? apertura)
-              .toLocal(),
+      cierre: (DateTime.tryParse(json['cierre']?.toString() ?? '') ?? apertura)
+          .toLocal(),
       fondoInicial: (json['fondoInicial'] as num?)?.toDouble() ?? 0,
       totalesPorMedio: totales,
       numPagos: (json['numPagos'] as num?)?.toInt() ?? 0,

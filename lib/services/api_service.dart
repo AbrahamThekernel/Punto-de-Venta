@@ -33,7 +33,8 @@ class ApiService {
   static final ApiService instance = ApiService._();
 
   /// Servidor de demostración incluido en las versiones publicadas.
-  static const String publicBaseUrl = 'https://punto-venta.punto-venta-api.workers.dev/api';
+  static const String publicBaseUrl =
+      'https://punto-venta.punto-venta-api.workers.dev/api';
 
   static const String _envUrl = String.fromEnvironment('API_URL');
   static const String _prefsKey = 'api_base_url';
@@ -123,9 +124,8 @@ class ApiService {
 
   /// Indica si la dirección apunta a la propia máquina o a una red privada.
   static bool _esDestinoLocal(String raw) {
-    final host = Uri.tryParse(
-      raw.contains('://') ? raw : 'http://$raw',
-    )?.host.toLowerCase();
+    final host = Uri.tryParse(raw.contains('://') ? raw : 'http://$raw')?.host
+        .toLowerCase();
     if (host == null || host.isEmpty) return false;
     if (host == 'localhost' ||
         host == '127.0.0.1' ||
@@ -148,7 +148,9 @@ class ApiService {
 
   Map<String, dynamic> _map(dynamic data) {
     if (data is Map) return Map<String, dynamic>.from(data);
-    throw ApiException('La respuesta del servidor no tiene el formato esperado.');
+    throw ApiException(
+      'La respuesta del servidor no tiene el formato esperado.',
+    );
   }
 
   List<Map<String, dynamic>> _list(dynamic data) {
@@ -158,7 +160,9 @@ class ApiService {
           .map((item) => Map<String, dynamic>.from(item))
           .toList(growable: false);
     }
-    throw ApiException('La respuesta del servidor no tiene el formato esperado.');
+    throw ApiException(
+      'La respuesta del servidor no tiene el formato esperado.',
+    );
   }
 
   Future<dynamic> _request(
@@ -192,7 +196,9 @@ class ApiService {
               .patch(uri, headers: headers, body: encoded)
               .timeout(_timeout);
         case 'DELETE':
-          response = await _client.delete(uri, headers: headers).timeout(_timeout);
+          response = await _client
+              .delete(uri, headers: headers)
+              .timeout(_timeout);
         default:
           throw ApiException('Método HTTP no soportado: $method');
       }
@@ -229,8 +235,7 @@ class ApiService {
   /// Sirve para validar una dirección antes de guardarla. Si se omite [url] se
   /// usa la dirección configurada actualmente.
   Future<Map<String, dynamic>> probarConexion({String? url}) async {
-    final base =
-        url == null || url.trim().isEmpty ? baseUrl : _normalizar(url);
+    final base = url == null || url.trim().isEmpty ? baseUrl : _normalizar(url);
     try {
       final response = await _client
           .get(
@@ -246,7 +251,9 @@ class ApiService {
       }
       final data = _map(jsonDecode(utf8.decode(response.bodyBytes)));
       if (data['ok'] != true) {
-        throw ApiException('La dirección responde, pero no es la API esperada.');
+        throw ApiException(
+          'La dirección responde, pero no es la API esperada.',
+        );
       }
       return data;
     } on ApiException {
@@ -460,11 +467,7 @@ class ApiService {
     final data = await _request(
       'PUT',
       '/surtidos/$surtidoId',
-      body: {
-        'proveedorId': proveedorId,
-        'total': total,
-        'lineas': lineas,
-      },
+      body: {'proveedorId': proveedorId, 'total': total, 'lineas': lineas},
     );
     return _map(data);
   }
@@ -472,14 +475,70 @@ class ApiService {
   // ---------------------------------------------------------------------------
   // Ventas
   // ---------------------------------------------------------------------------
-  Future<List<Map<String, dynamic>>> getVentas({String? fecha}) async {
+  /// Consulta ventas con filtros opcionales.
+  ///
+  /// [fecha] fuerza un solo día; si se omite se usa el rango [desde]–[hasta].
+  /// [texto] busca por folio, producto, usuario o medio de pago, [medio] por
+  /// nombre exacto y [estado] acepta `COMPLETADA`, `CON_DEVOLUCION`,
+  /// `CANCELADA` o `TODAS`.
+  Future<List<Map<String, dynamic>>> getVentas({
+    String? fecha,
+    String? desde,
+    String? hasta,
+    String? texto,
+    String? medio,
+    int? metodoPagoId,
+    String? estado,
+    int? limite,
+  }) async {
+    final query = <String, String>{
+      'fecha': ?fecha,
+      if (fecha == null && desde != null) 'desde': desde,
+      if (fecha == null && hasta != null) 'hasta': hasta,
+      if (texto != null && texto.trim().isNotEmpty) 'texto': texto.trim(),
+      if (medio != null && medio.trim().isNotEmpty) 'medio': medio.trim(),
+      if (metodoPagoId != null) 'metodoPagoId': '$metodoPagoId',
+      if (estado != null && estado.trim().isNotEmpty) 'estado': estado.trim(),
+      if (limite != null) 'limite': '$limite',
+    };
     return _list(
-      await _request(
-        'GET',
-        '/ventas',
-        query: fecha == null ? null : {'fecha': fecha},
-      ),
+      await _request('GET', '/ventas', query: query.isEmpty ? null : query),
     );
+  }
+
+  /// Consulta una venta con su estado y las cantidades ya devueltas.
+  Future<Map<String, dynamic>> getVenta(int ventaId) async {
+    return _map(await _request('GET', '/ventas/$ventaId'));
+  }
+
+  /// Devuelve parcialmente una venta. La API responde con la venta
+  /// actualizada y el movimiento negativo que se registró en el corte.
+  Future<Map<String, dynamic>> devolverVenta({
+    required int ventaId,
+    required int usuarioId,
+    required String motivo,
+    required List<Map<String, dynamic>> lineas,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/ventas/$ventaId/devolucion',
+      body: {'usuarioId': usuarioId, 'motivo': motivo, 'lineas': lineas},
+    );
+    return _map(data);
+  }
+
+  /// Cancela el resto de una venta y devuelve el inventario a la tienda.
+  Future<Map<String, dynamic>> cancelarVenta({
+    required int ventaId,
+    required int usuarioId,
+    required String motivo,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/ventas/$ventaId/cancelar',
+      body: {'usuarioId': usuarioId, 'motivo': motivo},
+    );
+    return _map(data);
   }
 
   Future<Map<String, dynamic>> crearVenta({
@@ -581,10 +640,7 @@ class ApiService {
     final data = await _request(
       'GET',
       '/reportes',
-      query: {
-        'periodo': periodo,
-        if (anio != null) 'anio': '$anio',
-      },
+      query: {'periodo': periodo, if (anio != null) 'anio': '$anio'},
     );
     return _map(data);
   }

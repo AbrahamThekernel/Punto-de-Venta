@@ -206,6 +206,98 @@ revisar(
 const corteFantasma = await pedir('GET', '/api/cortes/999999');
 revisar(corteFantasma.status === 404, 'un corte inexistente responde 404', corteFantasma);
 
+// ---------------------------------------------------------------------------
+console.log('\nFiltros, devoluciones y cancelaciones');
+const ventaDevolucion = await pedir('POST', '/api/ventas', {
+  usuarioId: cajaId,
+  medioPago: 'EFECTIVO',
+  lineas: [{ productoId, cantidad: 3 }],
+});
+revisar(ventaDevolucion.status === 201, 'se registra una venta para devolver', ventaDevolucion);
+
+const busqueda = await pedir(
+  'GET',
+  `/api/ventas?texto=${ventaDevolucion.datos?.id}&estado=TODAS`,
+);
+revisar(
+  busqueda.status === 200 &&
+    Array.isArray(busqueda.datos) &&
+    busqueda.datos.some((v) => v.id === ventaDevolucion.datos?.id),
+  'la búsqueda por folio encuentra la venta',
+  busqueda.datos,
+);
+
+const porMedio = await pedir(
+  'GET',
+  `/api/ventas?texto=${ventaDevolucion.datos?.id}&medio=EFECTIVO&estado=COMPLETADA`,
+);
+revisar(
+  porMedio.status === 200 &&
+    porMedio.datos?.length >= 1 &&
+    porMedio.datos.every(
+      (v) => v.medioPago === 'EFECTIVO' && v.estado === 'COMPLETADA',
+    ),
+  'los filtros de medio y estado se combinan',
+  porMedio.datos,
+);
+
+const fechaInvalida = await pedir('GET', '/api/ventas?desde=2026-13-99');
+revisar(fechaInvalida.status === 400, 'una fecha imposible responde 400', fechaInvalida);
+
+const exceso = await pedir('POST', `/api/ventas/${ventaDevolucion.datos?.id}/devolucion`, {
+  usuarioId: cajaId,
+  motivo: 'Prueba de cantidad excedida',
+  lineas: [{ productoId, cantidad: 99 }],
+});
+revisar(exceso.status === 409, 'no se puede devolver más de lo vendido', exceso);
+
+const devolucion = await pedir('POST', `/api/ventas/${ventaDevolucion.datos?.id}/devolucion`, {
+  usuarioId: cajaId,
+  motivo: 'Producto defectuoso',
+  lineas: [{ productoId, cantidad: 1 }],
+});
+revisar(devolucion.status === 201, 'se registra una devolución parcial', devolucion);
+revisar(
+  devolucion.datos?.venta?.estado === 'PARCIAL' &&
+    devolucion.datos?.venta?.devuelto === 12.5,
+  'la venta queda con devolución parcial',
+  devolucion.datos?.venta,
+);
+
+const ventaActualizada = await pedir('GET', `/api/ventas/${ventaDevolucion.datos?.id}`);
+revisar(
+  ventaActualizada.datos?.estado === 'PARCIAL' &&
+    ventaActualizada.datos?.devueltoPorProducto?.[productoId] === 1,
+  'el detalle conserva las piezas devueltas',
+  ventaActualizada.datos,
+);
+
+const cancelacion = await pedir('POST', `/api/ventas/${ventaDevolucion.datos?.id}/cancelar`, {
+  usuarioId: cajaId,
+  motivo: 'Cancelación de prueba',
+});
+revisar(cancelacion.status === 201, 'se cancela el saldo de la venta', cancelacion);
+revisar(
+  cancelacion.datos?.venta?.estado === 'CANCELADA' &&
+    cancelacion.datos?.venta?.devuelto === 37.5,
+  'la venta queda cancelada y con el reembolso total',
+  cancelacion.datos?.venta,
+);
+
+const dobleCancelacion = await pedir(
+  'POST',
+  `/api/ventas/${ventaDevolucion.datos?.id}/cancelar`,
+  { usuarioId: cajaId, motivo: 'Repetida' },
+);
+revisar(dobleCancelacion.status === 409, 'una venta cancelada no se cancela dos veces', dobleCancelacion);
+
+const devolverCancelada = await pedir(
+  'POST',
+  `/api/ventas/${ventaDevolucion.datos?.id}/devolucion`,
+  { usuarioId: cajaId, motivo: 'Repetida', lineas: [{ productoId, cantidad: 1 }] },
+);
+revisar(devolverCancelada.status === 409, 'una venta cancelada no admite devoluciones', devolverCancelada);
+
 // El registro deja una cuenta en la demo; se prueba solo con --registro.
 if (process.argv.includes('--registro')) {
   console.log('\nRegistro de usuarios');

@@ -1,0 +1,34 @@
+Publicación — Punto de Venta 1.2.0+6
+14/12/2026
+
+Artefactos
+  APK firmado: dist/punto_de_venta-1.2.0.apk (57,194,103 bytes)
+  SHA-256: 4217166428347298c38194325afbf688b5219687e6e569914df2eb1d51a62fd8
+  Paquete: mx.utng.puntodeventa
+  versionName: 1.2.0 · versionCode: 6
+  Firma: CN=Punto de Venta, OU=Desarrollo, O=UTNG, L=Dolores Hidalgo,
+         ST=Guanajuato, C=MX
+  Huella SHA-256 del certificado:
+    68410de7965171b5e72d1f0a7d7603eab2753134ce42c291e1af23fa61899eb5
+
+Servicios publicados
+  Web: https://punto-venta-web.punto-venta-api.workers.dev/
+  API: https://punto-venta.punto-venta-api.workers.dev/api
+  Salud: https://punto-venta.punto-venta-api.workers.dev/api/health
+  Worker API: punto-venta (Cloudflare Workers + D1)
+  Worker web: punto-venta-web (sitio estático)
+  La web publicada reporta version 1.2.0 y build_number 6 en version.json.
+
+Verificación
+  flutter analyze  ->  No issues found!
+  flutter test     ->  11 pruebas aprobadas
+  node pruebas.mjs https://punto-venta.punto-venta-api.workers.dev/api
+                   ->  TODO CORRECTO
+  La prueba de humo cubre salud, CORS, login, catálogo, surtidos, venta,
+  caja, cierre, cortes, filtros, devolución parcial, cancelación,
+  doble cancelación, devolución sobre cancelada, fecha inválida y permisos.
+
+Documentos de la versión
+  docs/Punto-de-Venta-Mejoras-Ventas.pdf   Respuesta a la rúbrica (3 preguntas)
+  docs/Guion-Video-Mejoras.pdf             Guion del video (10 min + versión corta)
+  CHANGELOG.md                             Entrada 1.2.0+6

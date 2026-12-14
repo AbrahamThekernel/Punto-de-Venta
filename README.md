@@ -12,7 +12,7 @@ la guía y el script de despliegue están en
 [cloudflare/README.md](cloudflare/README.md). También queda la alternativa de una
 VM con Docker en [deploy/oracle/README.md](deploy/oracle/README.md).
 
-- **Versión:** 1.1.0+5
+- **Versión:** 1.2.0+6
 - **Paquete Android:** `mx.utng.puntodeventa`
 - **Licencia:** GPL-3.0-or-later (ver [LICENSE](LICENSE))
 - **Plataformas:** Android (principal), web y escritorio
@@ -187,7 +187,10 @@ dispositivo, así que un APK publicado sirve en cualquier red sin recompilar.
 | `DELETE` | `/api/proveedores/:id` | Eliminar proveedor |
 | `GET/POST` | `/api/surtidos` | Listar/registrar compras |
 | `PUT` | `/api/surtidos/:id` | Editar compra |
-| `GET/POST` | `/api/ventas` | Historial/registrar venta |
+| `GET/POST` | `/api/ventas` | Historial filtrado/registrar venta |
+| `GET` | `/api/ventas/:id` | Venta con estado y piezas devueltas |
+| `POST` | `/api/ventas/:id/devolucion` | Devolución parcial con motivo |
+| `POST` | `/api/ventas/:id/cancelar` | Cancelar el saldo de una venta |
 | `GET` | `/api/caja/actual` | Estado del turno |
 | `PATCH` | `/api/caja/fondo` | Cambiar fondo inicial |
 | `POST` | `/api/caja/pagos` | Pago suelto |
@@ -237,13 +240,14 @@ flutter test
 
 Las pruebas de widget cubren el arranque y la pantalla de inicio de sesión; las
 pruebas de modelo cubren la lectura del historial de cortes (totales, arqueo y
-ventas con productos). `docs/evidencias/compilacion.txt` conserva una salida de
-referencia.
+ventas con productos), los estados de venta (completada, con devolución y
+cancelada), los filtros por periodo y la generación del PDF de reimpresión.
+`docs/evidencias/compilacion.txt` conserva una salida de referencia.
 
 ## 7. Publicación
 
 - **GitHub Releases:** ya está publicado
-  <https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.1.0> con
+  <https://github.com/AbrahamThekernel/Punto-de-Venta/releases/tag/v1.2.0> con
   el APK firmado, su SHA-256 y los PDF de evidencias. Para futuras versiones,
   adjunta el APK y las notas de `CHANGELOG.md`; el APK no se versiona en git.
   Compílalo con `--dart-define=API_URL=https://TU_DOMINIO/api` para que quien lo

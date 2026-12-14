@@ -4,6 +4,7 @@ import '../data/caja_store.dart';
 import '../data/cortes_store.dart';
 import '../data/data.dart';
 import '../services/corte_pdf.dart';
+import '../services/ticket_printer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -54,9 +55,7 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'El reporte PDF está listo para guardar o compartir.',
-          ),
+          content: Text('El reporte PDF está listo para guardar o compartir.'),
         ),
       );
     } catch (error) {
@@ -78,12 +77,11 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
           children: [
             ScreenHeader(title: 'CORTE #${widget.corte.id}'),
             Expanded(
-              child:
-                  _cargando
-                      ? const Center(child: CircularProgressIndicator())
-                      : detalle == null
-                      ? _errorWidget()
-                      : _contenido(detalle),
+              child: _cargando
+                  ? const Center(child: CircularProgressIndicator())
+                  : detalle == null
+                  ? _errorWidget()
+                  : _contenido(detalle),
             ),
           ],
         ),
@@ -113,10 +111,7 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _cargar,
-              child: const Text('REINTENTAR'),
-            ),
+            ElevatedButton(onPressed: _cargar, child: const Text('REINTENTAR')),
           ],
         ),
       ),
@@ -133,17 +128,16 @@ class _CorteDetalleScreenState extends State<CorteDetalleScreen> {
         const SizedBox(height: 16),
         ElevatedButton.icon(
           onPressed: _generandoPdf ? null : _descargarPdf,
-          icon:
-              _generandoPdf
-                  ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
-                  : const Icon(Icons.picture_as_pdf_outlined),
+          icon: _generandoPdf
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.picture_as_pdf_outlined),
           label: Text(
             _generandoPdf ? 'GENERANDO PDF…' : 'DESCARGAR REPORTE PDF',
           ),
@@ -222,10 +216,7 @@ class _ResumenCorte extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _Dato(
-                etiqueta: 'Fecha',
-                valor: _fecha(corte.fecha),
-              ),
+              _Dato(etiqueta: 'Fecha', valor: _fecha(corte.fecha)),
               _Dato(
                 etiqueta: 'Periodo',
                 valor:
@@ -304,10 +295,9 @@ class _ResumenCorte extends StatelessWidget {
               ),
               _Dato(
                 etiqueta: 'Efectivo contado',
-                valor:
-                    corte.efectivoContado == null
-                        ? '—'
-                        : formatearMoneda(corte.efectivoContado!),
+                valor: corte.efectivoContado == null
+                    ? '—'
+                    : formatearMoneda(corte.efectivoContado!),
                 destacado: true,
               ),
               const SizedBox(height: 10),
@@ -359,17 +349,53 @@ class _VentaCard extends StatelessWidget {
 
   final CorteVenta venta;
 
+  /// Genera de nuevo el ticket de este movimiento del corte.
+  Future<void> _reimprimir(BuildContext context) async {
+    final esDevolucion = venta.concepto != 'VENTA';
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await TicketPrinter.printTicket(
+        TicketData(
+          titulo: esDevolucion
+              ? (venta.concepto == 'CANCELACION'
+                    ? 'COMPROBANTE DE CANCELACIÓN'
+                    : 'COMPROBANTE DE DEVOLUCIÓN')
+              : 'REIMPRESIÓN DE TICKET',
+          fecha: venta.fecha,
+          folio: venta.folio,
+          medio: venta.medio.label,
+          total: venta.total.abs(),
+          lineas: venta.lineas
+              .map(
+                (linea) => TicketLine(
+                  producto: linea.producto,
+                  cantidad: linea.cantidad.abs(),
+                  precioUnitario: linea.precioUnitario,
+                ),
+              )
+              .toList(growable: false),
+          nota: 'Copia del corte cerrado',
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir el diálogo de impresión.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final esDevolucion = venta.concepto != 'VENTA';
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppColors.blue.withValues(alpha: 0.12),
-          ),
+          border: Border.all(color: AppColors.blue.withValues(alpha: 0.12)),
         ),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
@@ -380,30 +406,31 @@ class _VentaCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '#${venta.folio} · ${_hora(venta.fecha)}',
-                  style: const TextStyle(
+                  '#${venta.folio} · ${_hora(venta.fecha)}'
+                  '${esDevolucion ? ' · ${venta.concepto}' : ''}',
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: esDevolucion ? AppColors.coral : AppColors.navy,
                     fontSize: 13,
                   ),
                 ),
               ),
               Text(
                 formatearMoneda(venta.total),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w900,
-                  color: AppColors.blue,
+                  color: esDevolucion ? AppColors.coral : AppColors.blue,
                   fontSize: 13,
                 ),
               ),
             ],
           ),
           subtitle: Text(
-            '${venta.medio.label} · ${_piezas(venta.piezas)}',
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: AppColors.textMuted,
-            ),
+            esDevolucion
+                ? '${venta.medio.label} · reembolso · '
+                      '${_piezas(venta.piezas * -1)}'
+                : '${venta.medio.label} · ${_piezas(venta.piezas)}',
+            style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
           ),
           children: [
             if (venta.lineas.isEmpty)
@@ -484,7 +511,7 @@ class _VentaCard extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: Text(
-                          '${linea.cantidad} × ${formatearMoneda(linea.precioUnitario)}',
+                          '${linea.cantidad.abs()} × ${formatearMoneda(linea.precioUnitario)}',
                           textAlign: TextAlign.right,
                           style: const TextStyle(
                             fontSize: 11,
@@ -495,7 +522,7 @@ class _VentaCard extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: Text(
-                          formatearMoneda(linea.subtotal),
+                          formatearMoneda(linea.subtotal.abs()),
                           textAlign: TextAlign.right,
                           style: const TextStyle(
                             fontSize: 11.5,
@@ -528,6 +555,15 @@ class _VentaCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const Divider(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _reimprimir(context),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: const Text('REIMPRIMIR TICKET'),
+                ),
               ),
             ],
           ],

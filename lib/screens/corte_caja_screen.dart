@@ -60,9 +60,9 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fondo de caja actualizado.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Fondo de caja actualizado.')));
   }
 
   /// Lee el efectivo contado del campo; null si el texto no es válido.
@@ -124,9 +124,7 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
     if (corte == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            _caja.error ?? 'No se pudo cerrar el corte de caja.',
-          ),
+          content: Text(_caja.error ?? 'No se pudo cerrar el corte de caja.'),
         ),
       );
       return;
@@ -433,11 +431,17 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(pago.medio.icon, color: AppColors.blue, size: 20),
+                  Icon(
+                    pago.medio.icon,
+                    color: pago.esReembolso ? AppColors.coral : AppColors.blue,
+                    size: 20,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '#${pago.folio} · ${_hora(pago.fecha)} · ${pago.medio.label}',
+                      '#${pago.folio} · ${_hora(pago.fecha)} · '
+                      '${pago.medio.label}'
+                      '${pago.esReembolso ? ' · ${pago.concepto}' : ''}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppColors.navy,
@@ -446,9 +450,11 @@ class _CorteCajaScreenState extends State<CorteCajaScreen> {
                   ),
                   Text(
                     formatearMoneda(pago.total),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.blue,
+                      color: pago.esReembolso
+                          ? AppColors.coral
+                          : AppColors.blue,
                     ),
                   ),
                 ],

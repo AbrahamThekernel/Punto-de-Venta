@@ -1,0 +1,48 @@
+Evidencia de verificación — Mejoras al módulo de ventas
+Punto de Venta · base 1.2.0+6 · 13/12/2026
+Entorno: Flutter 3.47.2 · Dart 3.13.2 · Node 26.13.0 · wrangler local + D1
+
+Funcionalidad verificada
+  1) Filtros y búsqueda de ventas (periodo, medio de pago, estado y texto).
+  2) Reimpresión de tickets de ventas y de movimientos de cortes cerrados.
+  3) Devoluciones parciales y cancelaciones con motivo, stock y reembolso.
+
+1) Análisis estático
+   flutter analyze  ->  No issues found!
+
+2) Pruebas automatizadas
+   flutter test     ->  All tests passed! (11 pruebas)
+   Incluye modelos de cortes, estados de venta, piezas disponibles,
+   filtros por periodo, generación del PDF de reimpresión y la pantalla
+   de inicio de sesión.
+
+3) Prueba de humo del Worker + D1 (local)
+   .\node_modules\.bin\wrangler dev --local
+   node pruebas.mjs  ->  TODO CORRECTO
+   Cubre: salud, CORS, login, catálogo, surtidos, venta, caja, cierre,
+   cortes, filtros, devolución parcial, cancelación, doble cancelación,
+   devolución sobre cancelada, fecha inválida y permisos de la demo.
+
+4) Prueba de la API local (Node)
+   Base temporal con DEMO_MODE=1 y DB_PATH aparte.
+   - Venta de 5 piezas: estado COMPLETADA.
+   - Filtros texto + medio + estado: devuelve la venta.
+   - Devolución de 2 piezas: estado PARCIAL, devuelto 30.00.
+   - Cancelación del saldo: estado CANCELADA, devuelto 75.00.
+   - Devolver 99 piezas: HTTP 409 con la cantidad disponible.
+   - Cancelar dos veces: HTTP 409.
+   - Devolver una venta cancelada: HTTP 409.
+   - Fecha 2026-13-99: HTTP 400.
+   - Stock final igual al inicial después de devolver y cancelar.
+
+5) Migración de bases existentes
+   Base con la tabla Venta anterior (sin ID_Venta_Origen ni Motivo).
+   Al importar server/src/db.js se agregaron las columnas y el índice:
+   COLUMNAS: ... Concepto,ID_Venta_Origen,Motivo
+   INDICES: idx_venta_origen,idx_venta_corte,idx_venta_fecha
+
+6) Documento entregable
+   docs/Punto-de-Venta-Mejoras-Ventas.docx
+   docs/Punto-de-Venta-Mejoras-Ventas.pdf
+   Responde las tres preguntas de la rúbrica e incluye siete escenarios
+   de prueba (CP-01 a CP-07), con tres casos de error.

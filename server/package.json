@@ -1,6 +1,6 @@
 {
   "name": "punto-de-venta-api",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "API REST y base de datos SQLite del Sistema de Gestión de Inventario",
   "type": "module",
   "main": "src/index.js",

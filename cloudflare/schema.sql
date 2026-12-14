@@ -58,9 +58,12 @@ CREATE TABLE IF NOT EXISTS Venta (
   ID_Usuario INTEGER NOT NULL,
   ID_Corte INTEGER,
   Concepto TEXT NOT NULL DEFAULT 'VENTA',
+  ID_Venta_Origen INTEGER,
+  Motivo TEXT,
   FOREIGN KEY (ID_Metodo_Pago) REFERENCES Metodo_Pago(ID_Metodo_Pago),
   FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario),
-  FOREIGN KEY (ID_Corte) REFERENCES Corte_Caja(ID_Corte)
+  FOREIGN KEY (ID_Corte) REFERENCES Corte_Caja(ID_Corte),
+  FOREIGN KEY (ID_Venta_Origen) REFERENCES Venta(ID_Venta)
 );
 
 CREATE TABLE IF NOT EXISTS Detalle_Venta (
@@ -114,5 +117,6 @@ CREATE TABLE IF NOT EXISTS Login_Intento (
 
 CREATE INDEX IF NOT EXISTS idx_venta_fecha ON Venta(Fecha_Hora);
 CREATE INDEX IF NOT EXISTS idx_venta_corte ON Venta(ID_Corte);
+CREATE INDEX IF NOT EXISTS idx_venta_origen ON Venta(ID_Venta_Origen);
 CREATE INDEX IF NOT EXISTS idx_surtido_fecha ON Surtido(Fecha_Hora);
 CREATE INDEX IF NOT EXISTS idx_baja_producto ON Baja_Producto(ID_Producto);

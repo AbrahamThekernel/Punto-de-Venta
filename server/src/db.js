@@ -71,9 +71,12 @@ CREATE TABLE IF NOT EXISTS Venta (
   ID_Usuario INTEGER NOT NULL,
   ID_Corte INTEGER,
   Concepto TEXT NOT NULL DEFAULT 'VENTA',
+  ID_Venta_Origen INTEGER,
+  Motivo TEXT,
   FOREIGN KEY (ID_Metodo_Pago) REFERENCES Metodo_Pago(ID_Metodo_Pago),
   FOREIGN KEY (ID_Usuario) REFERENCES Usuario(ID_Usuario),
-  FOREIGN KEY (ID_Corte) REFERENCES Corte_Caja(ID_Corte)
+  FOREIGN KEY (ID_Corte) REFERENCES Corte_Caja(ID_Corte),
+  FOREIGN KEY (ID_Venta_Origen) REFERENCES Venta(ID_Venta)
 );
 
 CREATE TABLE IF NOT EXISTS Detalle_Venta (
@@ -125,11 +128,18 @@ CREATE INDEX IF NOT EXISTS idx_surtido_fecha ON Surtido(Fecha_Hora);
 CREATE INDEX IF NOT EXISTS idx_baja_producto ON Baja_Producto(ID_Producto);
 `);
 
-// Migración para bases de datos creadas antes de existir la columna Concepto.
+// Migraciones para bases de datos creadas con versiones anteriores.
 const columnasVenta = db.prepare('PRAGMA table_info(Venta)').all().map((c) => c.name);
 if (!columnasVenta.includes('Concepto')) {
   db.exec("ALTER TABLE Venta ADD COLUMN Concepto TEXT NOT NULL DEFAULT 'VENTA'");
 }
+if (!columnasVenta.includes('ID_Venta_Origen')) {
+  db.exec('ALTER TABLE Venta ADD COLUMN ID_Venta_Origen INTEGER');
+}
+if (!columnasVenta.includes('Motivo')) {
+  db.exec('ALTER TABLE Venta ADD COLUMN Motivo TEXT');
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_venta_origen ON Venta(ID_Venta_Origen)');
 
 /** Genera un hash scrypt con sal aleatoria: "sal:hash". */
 export function hashPassword(password) {

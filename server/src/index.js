@@ -129,6 +129,31 @@ function formatFecha(iso) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} - ${pad(date.getHours())}:${pad(date.getMinutes())} HRS`;
 }
 
+/** Valida una fecha de filtro con formato AAAA-MM-DD y calendario real. */
+function validarFecha(valor, campo) {
+  const texto = String(valor || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    throw new HttpError(400, `El campo "${campo}" debe tener el formato AAAA-MM-DD`);
+  }
+  const [anio, mes, dia] = texto.split('-').map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  if (
+    fecha.getUTCFullYear() !== anio ||
+    fecha.getUTCMonth() !== mes - 1 ||
+    fecha.getUTCDate() !== dia
+  ) {
+    throw new HttpError(400, `El campo "${campo}" no es una fecha válida`);
+  }
+  return texto;
+}
+
+/** Lee un límite de resultados entre 1 y 200. */
+function leerLimite(url, defecto = 100) {
+  const solicitado = Number(url.searchParams.get('limite') || defecto);
+  if (!Number.isFinite(solicitado)) return defecto;
+  return Math.min(Math.max(Math.trunc(solicitado), 1), 200);
+}
+
 function requireString(value, field, max = 200) {
   const text = String(value || '').trim();
   if (!text) throw new HttpError(400, `El campo "${field}" es obligatorio`);
@@ -223,6 +248,56 @@ function getProducto(id) {
   return mapProducto(row);
 }
 
+function getVentaRow(id) {
+  return db
+    .prepare(`
+      SELECT v.*, m.Nombre AS Metodo_Nombre
+      FROM Venta v
+      LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+      WHERE v.ID_Venta = ?
+    `)
+    .get(id);
+}
+
+/** Movimientos de devolución o cancelación ligados a una venta original. */
+function movimientosDeVenta(ventaId) {
+  return db
+    .prepare(`
+      SELECT Concepto, Total, Motivo
+      FROM Venta
+      WHERE ID_Venta_Origen = ?
+      ORDER BY ID_Venta
+    `)
+    .all(ventaId);
+}
+
+/** Cantidad ya devuelta de cada producto de una venta. */
+function devueltosPorProducto(ventaId) {
+  const filas = db
+    .prepare(`
+      SELECT dv.ID_Producto, SUM(-dv.Cantidad) AS cantidad
+      FROM Detalle_Venta dv
+      JOIN Venta v ON v.ID_Venta = dv.ID_Venta
+      WHERE v.ID_Venta_Origen = ?
+        AND v.Concepto IN ('DEVOLUCION', 'CANCELACION')
+      GROUP BY dv.ID_Producto
+    `)
+    .all(ventaId);
+  return Object.fromEntries(
+    filas.map((fila) => [fila.ID_Producto, Number(fila.cantidad || 0)]),
+  );
+}
+
+function estadoVenta(movimientos) {
+  if (movimientos.some((movimiento) => movimiento.Concepto === 'CANCELACION')) {
+    return 'CANCELADA';
+  }
+  if (movimientos.some((movimiento) => movimiento.Concepto === 'DEVOLUCION')) {
+    return 'PARCIAL';
+  }
+  return 'COMPLETADA';
+}
+
 function mapVenta(row) {
   const detalles = db
     .prepare(`
@@ -233,12 +308,24 @@ function mapVenta(row) {
       ORDER BY p.Nombre
     `)
     .all(row.ID_Venta);
+  const movimientos = movimientosDeVenta(row.ID_Venta);
+  const devuelto = movimientos.reduce(
+    (suma, movimiento) => suma + Math.max(0, -Number(movimiento.Total || 0)),
+    0,
+  );
+  const motivo =
+    [...movimientos].reverse().find((movimiento) => movimiento.Motivo)?.Motivo || null;
   return {
     id: row.ID_Venta,
     folio: row.ID_Venta,
     fecha: row.Fecha_Hora,
-    medioPago: getMetodoNombre(row.ID_Metodo_Pago),
+    medioPago: row.Metodo_Nombre || getMetodoNombre(row.ID_Metodo_Pago),
+    concepto: row.Concepto || 'VENTA',
+    estado: estadoVenta(movimientos),
     total: Number(row.Total || 0),
+    devuelto,
+    motivo,
+    devueltoPorProducto: devueltosPorProducto(row.ID_Venta),
     lineas: detalles.map((detalle) => ({
       productoId: detalle.ID_Producto,
       producto: detalle.Producto_Nombre,
@@ -246,6 +333,74 @@ function mapVenta(row) {
       precioUnitario: Number(detalle.Precio_Unitario || 0),
     })),
   };
+}
+
+/** Devuelve las líneas originales de una venta con su precio de cobro. */
+function lineasOriginales(ventaId) {
+  return db
+    .prepare(`
+      SELECT dv.ID_Producto, dv.Cantidad, dv.Precio_Unitario,
+             p.Nombre AS Producto_Nombre
+      FROM Detalle_Venta dv
+      JOIN Producto p ON p.ID_Producto = dv.ID_Producto
+      WHERE dv.ID_Venta = ?
+      ORDER BY p.Nombre
+    `)
+    .all(ventaId)
+    .map((fila) => ({
+      productoId: fila.ID_Producto,
+      producto: fila.Producto_Nombre,
+      cantidad: Number(fila.Cantidad || 0),
+      precioUnitario: Number(fila.Precio_Unitario || 0),
+    }));
+}
+
+/**
+ * Inserta un movimiento negativo (devolución o cancelación) en el corte
+ * abierto, devuelve el stock y conserva la venta original intacta.
+ */
+function registrarMovimientoVenta({
+  ventaOriginal,
+  concepto,
+  motivo,
+  usuarioId,
+  lineas,
+}) {
+  const total = lineas.reduce(
+    (suma, linea) => suma + linea.cantidad * linea.precioUnitario,
+    0,
+  );
+  const corte = getOrCreateOpenCorte(usuarioId);
+  const info = db
+    .prepare(`
+      INSERT INTO Venta
+        (Fecha_Hora, Total, ID_Metodo_Pago, ID_Usuario, ID_Corte,
+         Concepto, ID_Venta_Origen, Motivo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      new Date().toISOString(),
+      -total,
+      ventaOriginal.ID_Metodo_Pago,
+      usuarioId,
+      corte.ID_Corte,
+      concepto,
+      ventaOriginal.ID_Venta,
+      motivo,
+    );
+  const ventaId = info.lastInsertRowid;
+  const insertDetalle = db.prepare(`
+    INSERT INTO Detalle_Venta (ID_Venta, ID_Producto, Cantidad, Precio_Unitario)
+    VALUES (?, ?, ?, ?)
+  `);
+  const sumarStock = db.prepare(
+    'UPDATE Producto SET Existencia = Existencia + ? WHERE ID_Producto = ?',
+  );
+  for (const linea of lineas) {
+    insertDetalle.run(ventaId, linea.productoId, -linea.cantidad, linea.precioUnitario);
+    sumarStock.run(linea.cantidad, linea.productoId);
+  }
+  return ventaId;
 }
 
 function mapSurtido(row) {
@@ -285,7 +440,9 @@ function computeCorteTotales(corteId) {
   }
   const filas = db
     .prepare(`
-      SELECT ID_Metodo_Pago, COUNT(*) AS num, COALESCE(SUM(Total), 0) AS total
+      SELECT ID_Metodo_Pago,
+             SUM(CASE WHEN Total > 0 THEN 1 ELSE 0 END) AS num,
+             COALESCE(SUM(Total), 0) AS total
       FROM Venta
       WHERE ID_Corte = ?
       GROUP BY ID_Metodo_Pago
@@ -385,7 +542,8 @@ function listarCortes(limite) {
     .map((metodo) => metodo.Nombre);
   const filasTotales = db
     .prepare(`
-      SELECT c.ID_Corte, m.Nombre AS metodo, COUNT(v.ID_Venta) AS num,
+      SELECT c.ID_Corte, m.Nombre AS metodo,
+             SUM(CASE WHEN v.Total > 0 THEN 1 ELSE 0 END) AS num,
              COALESCE(SUM(v.Total), 0) AS total
       FROM (
         SELECT ID_Corte FROM Corte_Caja
@@ -446,6 +604,7 @@ function detalleCorte(id) {
   const filasVenta = db
     .prepare(`
       SELECT v.ID_Venta, v.Fecha_Hora, v.Total, v.Concepto, v.ID_Metodo_Pago,
+             v.ID_Venta_Origen, v.Motivo,
              m.Nombre AS Metodo_Nombre,
              dv.ID_Producto, dv.Cantidad, dv.Precio_Unitario,
              p.Nombre AS Producto_Nombre
@@ -468,6 +627,8 @@ function detalleCorte(id) {
         fecha: fila.Fecha_Hora,
         medioPago: fila.Metodo_Nombre || getMetodoNombre(fila.ID_Metodo_Pago),
         concepto: fila.Concepto || 'VENTA',
+        ventaOrigen: fila.ID_Venta_Origen,
+        motivo: fila.Motivo || null,
         total: Number(fila.Total || 0),
         lineas: [],
       };
@@ -523,6 +684,7 @@ function getCaja(usuarioId = 1) {
     fecha: venta.Fecha_Hora,
     medio: getMetodoNombre(venta.ID_Metodo_Pago),
     total: Number(venta.Total || 0),
+    concepto: venta.Concepto || 'VENTA',
     recibido: null,
     referencia: null,
     esCredito: false,
@@ -977,16 +1139,230 @@ const server = http.createServer(async (req, res) => {
     // Ventas
     // -----------------------------------------------------------------------
     if (method === 'GET' && path === '/api/ventas') {
-      const fecha = url.searchParams.get('fecha') || fechaLocal();
+      const condiciones = ["COALESCE(v.Concepto, 'VENTA') = 'VENTA'"];
+      const parametros = [];
+
+      const fecha = url.searchParams.get('fecha');
+      if (fecha) {
+        validarFecha(fecha, 'fecha');
+        condiciones.push("date(v.Fecha_Hora, 'localtime') = ?");
+        parametros.push(fecha);
+      } else {
+        const hoy = fechaLocal();
+        const desde = validarFecha(
+          url.searchParams.get('desde') || hoy,
+          'desde',
+        );
+        const hasta = validarFecha(
+          url.searchParams.get('hasta') || hoy,
+          'hasta',
+        );
+        condiciones.push("date(v.Fecha_Hora, 'localtime') >= ?");
+        parametros.push(desde);
+        condiciones.push("date(v.Fecha_Hora, 'localtime') <= ?");
+        parametros.push(hasta);
+      }
+
+      const texto = normalizar(url.searchParams.get('texto') || '');
+      if (texto) {
+        const patron = `%${texto}%`;
+        condiciones.push(`(
+          CAST(v.ID_Venta AS TEXT) LIKE ?
+          OR EXISTS (
+            SELECT 1 FROM Detalle_Venta dv
+            JOIN Producto p ON p.ID_Producto = dv.ID_Producto
+            WHERE dv.ID_Venta = v.ID_Venta AND p.Nombre LIKE ?
+          )
+          OR EXISTS (
+            SELECT 1 FROM Usuario u
+            WHERE u.ID_Usuario = v.ID_Usuario
+              AND (u.Nombre_Completo LIKE ? OR u.Nombre_Usuario LIKE ?)
+          )
+          OR EXISTS (
+            SELECT 1 FROM Metodo_Pago m
+            WHERE m.ID_Metodo_Pago = v.ID_Metodo_Pago AND m.Nombre LIKE ?
+          )
+        )`);
+        parametros.push(patron, patron, patron, patron, patron);
+      }
+
+      const metodoPagoId = url.searchParams.get('metodoPagoId');
+      if (metodoPagoId) {
+        condiciones.push('v.ID_Metodo_Pago = ?');
+        parametros.push(requireInt(metodoPagoId, 'metodoPagoId', 1));
+      } else {
+        const medio = normalizar(url.searchParams.get('medio') || '');
+        if (medio) {
+          condiciones.push(`
+            EXISTS (
+              SELECT 1 FROM Metodo_Pago m
+              WHERE m.ID_Metodo_Pago = v.ID_Metodo_Pago AND m.Nombre = ?
+            )
+          `);
+          parametros.push(medio);
+        }
+      }
+
+      const estado = normalizar(url.searchParams.get('estado') || 'TODAS');
+      if (estado === 'COMPLETADA') {
+        condiciones.push(`
+          NOT EXISTS (
+            SELECT 1 FROM Venta r
+            WHERE r.ID_Venta_Origen = v.ID_Venta
+              AND r.Concepto IN ('DEVOLUCION', 'CANCELACION')
+          )
+        `);
+      } else if (estado === 'CON_DEVOLUCION') {
+        condiciones.push(`
+          EXISTS (
+            SELECT 1 FROM Venta r
+            WHERE r.ID_Venta_Origen = v.ID_Venta
+              AND r.Concepto IN ('DEVOLUCION', 'CANCELACION')
+          )
+        `);
+      } else if (estado === 'CANCELADA') {
+        condiciones.push(`
+          EXISTS (
+            SELECT 1 FROM Venta r
+            WHERE r.ID_Venta_Origen = v.ID_Venta
+              AND r.Concepto = 'CANCELACION'
+          )
+        `);
+      } else if (estado !== 'TODAS' && estado !== '') {
+        throw new HttpError(
+          400,
+          'Estado inválido. Usa TODAS, COMPLETADA, CON_DEVOLUCION o CANCELADA',
+        );
+      }
+
+      const limite = leerLimite(url);
       const ventas = db
         .prepare(`
-          SELECT * FROM Venta
-          WHERE date(Fecha_Hora, 'localtime') = ?
-            AND COALESCE(Concepto, 'VENTA') = 'VENTA'
-          ORDER BY Fecha_Hora DESC
+          SELECT v.*, m.Nombre AS Metodo_Nombre
+          FROM Venta v
+          LEFT JOIN Metodo_Pago m ON m.ID_Metodo_Pago = v.ID_Metodo_Pago
+          WHERE ${condiciones.join(' AND ')}
+          ORDER BY v.Fecha_Hora DESC, v.ID_Venta DESC
+          LIMIT ?
         `)
-        .all(fecha);
+        .all(...parametros, limite);
       return send(res, 200, ventas.map(mapVenta));
+    }
+
+    const ventaMatch = path.match(/^\/api\/ventas\/(\d+)$/);
+    if (method === 'GET' && ventaMatch) {
+      const row = getVentaRow(Number(ventaMatch[1]));
+      if (!row) throw new HttpError(404, 'Venta no encontrada');
+      return send(res, 200, mapVenta(row));
+    }
+
+    const devolucionMatch = path.match(/^\/api\/ventas\/(\d+)\/devolucion$/);
+    if (method === 'POST' && devolucionMatch) {
+      const ventaId = Number(devolucionMatch[1]);
+      const body = await readJson(req);
+      const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+      const motivo = requireString(body.motivo, 'motivo', 200);
+      const solicitadas = new Map();
+      const lineasBody = Array.isArray(body.lineas) ? body.lineas : [];
+      if (lineasBody.length === 0) {
+        throw new HttpError(400, 'Indica al menos un producto para devolver');
+      }
+      for (const linea of lineasBody) {
+        const productoId = requireInt(linea.productoId, 'productoId', 1);
+        const cantidad = requireInt(linea.cantidad, 'cantidad', 1);
+        solicitadas.set(productoId, (solicitadas.get(productoId) || 0) + cantidad);
+      }
+
+      const ventaOriginal = getVentaRow(ventaId);
+      if (!ventaOriginal) throw new HttpError(404, 'Venta no encontrada');
+      if ((ventaOriginal.Concepto || 'VENTA') !== 'VENTA') {
+        throw new HttpError(400, 'Solo se pueden devolver ventas');
+      }
+      const movimientos = movimientosDeVenta(ventaId);
+      if (movimientos.some((movimiento) => movimiento.Concepto === 'CANCELACION')) {
+        throw new HttpError(409, 'La venta está cancelada y ya no admite devoluciones');
+      }
+
+      const originales = new Map(
+        lineasOriginales(ventaId).map((linea) => [linea.productoId, linea]),
+      );
+      const devueltos = devueltosPorProducto(ventaId);
+      const lineas = [];
+      for (const [productoId, cantidad] of solicitadas) {
+        const original = originales.get(productoId);
+        if (!original) {
+          throw new HttpError(400, 'Uno de los productos no pertenece a la venta');
+        }
+        const disponible = original.cantidad - Number(devueltos[productoId] || 0);
+        if (cantidad > disponible) {
+          throw new HttpError(
+            409,
+            `Solo se pueden devolver ${disponible} pieza(s) de ${original.producto}`,
+          );
+        }
+        lineas.push({
+          productoId,
+          cantidad,
+          precioUnitario: original.precioUnitario,
+        });
+      }
+
+      const movimientoId = transaction(() =>
+        registrarMovimientoVenta({
+          ventaOriginal,
+          concepto: 'DEVOLUCION',
+          motivo,
+          usuarioId,
+          lineas,
+        }),
+      );
+      return send(res, 201, {
+        venta: mapVenta(getVentaRow(ventaId)),
+        movimiento: mapVenta(getVentaRow(movimientoId)),
+      });
+    }
+
+    const cancelacionMatch = path.match(/^\/api\/ventas\/(\d+)\/cancelar$/);
+    if (method === 'POST' && cancelacionMatch) {
+      const ventaId = Number(cancelacionMatch[1]);
+      const body = await readJson(req);
+      const usuarioId = requireInt(body.usuarioId ?? 1, 'usuarioId', 1);
+      const motivo = requireString(body.motivo, 'motivo', 200);
+
+      const ventaOriginal = getVentaRow(ventaId);
+      if (!ventaOriginal) throw new HttpError(404, 'Venta no encontrada');
+      if ((ventaOriginal.Concepto || 'VENTA') !== 'VENTA') {
+        throw new HttpError(400, 'Solo se pueden cancelar ventas');
+      }
+      const movimientos = movimientosDeVenta(ventaId);
+      if (movimientos.some((movimiento) => movimiento.Concepto === 'CANCELACION')) {
+        throw new HttpError(409, 'La venta ya está cancelada');
+      }
+
+      const devueltos = devueltosPorProducto(ventaId);
+      const lineas = lineasOriginales(ventaId)
+        .map((linea) => ({
+          ...linea,
+          cantidad: linea.cantidad - Number(devueltos[linea.productoId] || 0),
+        }))
+        .filter((linea) => linea.cantidad > 0);
+      if (lineas.length === 0) {
+        throw new HttpError(409, 'La venta ya fue devuelta por completo');
+      }
+
+      const movimientoId = transaction(() =>
+        registrarMovimientoVenta({
+          ventaOriginal,
+          concepto: 'CANCELACION',
+          motivo,
+          usuarioId,
+          lineas,
+        }),
+      );
+      return send(res, 201, {
+        venta: mapVenta(getVentaRow(ventaId)),
+        movimiento: mapVenta(getVentaRow(movimientoId)),
+      });
     }
 
     if (method === 'POST' && path === '/api/ventas') {

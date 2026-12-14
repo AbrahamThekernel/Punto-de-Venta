@@ -1,0 +1,4 @@
+Sales search and filters by receipt, product, user, period, payment method and status.
+Reprint tickets from sales and closed cash cuts.
+Partial returns and cancellations with a reason, stock restoration and refund in the open cut.
+Search in the history of previous cash cuts.

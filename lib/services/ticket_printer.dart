@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -58,18 +60,40 @@ class TicketPrinter {
   static const double ticketWidthMm = 80;
   static const double ticketHeightMm = 200;
 
+  /// Genera el PDF del ticket y lo devuelve en memoria.
+  ///
+  /// Sirve para pruebas y para compartir el archivo sin abrir el diálogo de
+  /// impresión; [printTicket] usa el mismo documento.
+  static Future<Uint8List> generarPdf(TicketData data) {
+    return _construir(data).save();
+  }
+
   /// Genera el PDF y abre el diálogo de impresión (`printing`).
   ///
   /// No imprime sin acción del usuario y no lanza un mensaje de éxito si la
   /// plataforma no puede abrir la impresora; el llamador debe manejar errores.
   static Future<void> printTicket(TicketData data) async {
+    final doc = _construir(data);
+    final pageFormat = _formato();
+    await Printing.layoutPdf(
+      name: 'ticket.pdf',
+      format: pageFormat,
+      onLayout: (_) async => doc.save(),
+    );
+  }
+
+  /// Formato de 80 mm usado por el ticket y por el diálogo de impresión.
+  static PdfPageFormat _formato() => PdfPageFormat(
+    ticketWidthMm * PdfPageFormat.mm,
+    ticketHeightMm * PdfPageFormat.mm,
+    marginAll: 6 * PdfPageFormat.mm,
+  );
+
+  /// Construye el documento PDF con los datos del ticket.
+  static pw.Document _construir(TicketData data) {
     final doc = pw.Document(title: data.titulo);
 
-    final pageFormat = PdfPageFormat(
-      ticketWidthMm * PdfPageFormat.mm,
-      ticketHeightMm * PdfPageFormat.mm,
-      marginAll: 6 * PdfPageFormat.mm,
-    );
+    final pageFormat = _formato();
 
     doc.addPage(
       pw.Page(
@@ -147,11 +171,7 @@ class TicketPrinter {
       ),
     );
 
-    await Printing.layoutPdf(
-      name: 'ticket.pdf',
-      format: pageFormat,
-      onLayout: (_) async => doc.save(),
-    );
+    return doc;
   }
 
   static pw.Widget _infoLinea(String etiqueta, String valor) {

@@ -17,13 +17,38 @@ class CortesScreen extends StatefulWidget {
 class _CortesScreenState extends State<CortesScreen> {
   final _store = CortesStore.instance;
 
+  /// NUEVO: texto de búsqueda por corte, fecha o usuario.
+  final _busqueda = TextEditingController();
+  String _texto = '';
+
   @override
   void initState() {
     super.initState();
     _store.cargar(forzar: true);
   }
 
+  @override
+  void dispose() {
+    _busqueda.dispose();
+    super.dispose();
+  }
+
   Future<void> _recargar() => _store.cargar(forzar: true);
+
+  /// Aplica el texto de búsqueda sobre los cortes ya cargados.
+  List<CorteHistorico> get _filtrados {
+    final texto = _texto.trim().toLowerCase();
+    if (texto.isEmpty) return _store.cortes;
+    return _store.cortes
+        .where((corte) {
+          final fecha = _fecha(corte.fecha).toLowerCase();
+          final usuario = corte.usuario.toLowerCase();
+          return corte.id.toString().contains(texto) ||
+              fecha.contains(texto) ||
+              usuario.contains(texto);
+        })
+        .toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +82,9 @@ class _CortesScreenState extends State<CortesScreen> {
                               _store.error!,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color:
-                                    isDark
-                                        ? Colors.white
-                                        : AppColors.textMuted,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textMuted,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -95,28 +119,70 @@ class _CortesScreenState extends State<CortesScreen> {
                     );
                   }
 
+                  final cortes = _filtrados;
                   return RefreshIndicator(
                     onRefresh: _recargar,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                       children: [
+                        SectionCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 2,
+                          ),
+                          child: TextField(
+                            controller: _busqueda,
+                            onChanged: (valor) =>
+                                setState(() => _texto = valor),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: 'Buscar corte, fecha o usuario…',
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: AppColors.blue,
+                              ),
+                              suffixIcon: _texto.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Limpiar búsqueda',
+                                      icon: const Icon(
+                                        Icons.close,
+                                        color: AppColors.textMuted,
+                                      ),
+                                      onPressed: () {
+                                        _busqueda.clear();
+                                        setState(() => _texto = '');
+                                      },
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           'Toca un corte para ver sus ventas, los productos '
                           'que se llevaron y descargar el reporte en PDF.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11.5,
-                            color:
-                                isDark
-                                    ? AppColors.paleBlue
-                                    : AppColors.textMuted,
+                            color: isDark
+                                ? AppColors.paleBlue
+                                : AppColors.textMuted,
                           ),
                         ),
                         const SizedBox(height: 16),
-                        for (final corte in _store.cortes) ...[
-                          _CorteCard(corte: corte),
-                          const SizedBox(height: 12),
-                        ],
+                        if (cortes.isEmpty)
+                          const SectionCard(
+                            child: Text(
+                              'Ningún corte coincide con la búsqueda.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: AppColors.textMuted),
+                            ),
+                          )
+                        else
+                          for (final corte in cortes) ...[
+                            _CorteCard(corte: corte),
+                            const SizedBox(height: 12),
+                          ],
                       ],
                     ),
                   );
@@ -159,12 +225,9 @@ class _CorteCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap:
-            () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CorteDetalleScreen(corte: corte),
-              ),
-            ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CorteDetalleScreen(corte: corte)),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(
@@ -210,10 +273,9 @@ class _CorteCard extends StatelessWidget {
                     child: Text(
                       badgeTexto,
                       style: TextStyle(
-                        color:
-                            badgeColor == AppColors.blue
-                                ? Colors.white
-                                : AppColors.navy,
+                        color: badgeColor == AppColors.blue
+                            ? Colors.white
+                            : AppColors.navy,
                         fontSize: 9.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.6,

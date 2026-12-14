@@ -5,7 +5,7 @@
 # repositorio, no contra este.
 #
 # Antes de enviarlo:
-#   1. Sube el commit y el tag v1.1.0 a GitHub (`git push origin master --tags`).
+#   1. Sube el commit y el tag v1.2.0 a GitHub (`git push origin master --tags`).
 #   2. Copia este archivo a metadata/mx.utng.puntodeventa.yml en tu fork de
 #      fdroiddata y añade la metadata de tienda en
 #      metadata/mx.utng.puntodeventa/{en-US,es}/ (título, descripciones,
@@ -39,9 +39,9 @@ RepoType: git
 Repo: https://github.com/AbrahamThekernel/Punto-de-Venta.git
 
 Builds:
-  - versionName: 1.1.0
-    versionCode: 5
-    commit: v1.1.0
+  - versionName: 1.2.0
+    versionCode: 6
+    commit: v1.2.0
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.47.2
@@ -67,8 +67,8 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.1.0
-CurrentVersionCode: 5
+CurrentVersion: 1.2.0
+CurrentVersionCode: 6
 
 # Notas para el revisor:
 #   - La app requiere la API incluida en server/ (Node.js 24 + node:sqlite). Hay

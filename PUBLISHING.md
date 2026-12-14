@@ -1,11 +1,11 @@
-# Publicación — Punto de Venta 1.1.0+5
+# Publicación — Punto de Venta 1.2.0+6
 
 Guía para distribuir la app por **GitHub Releases**, **web en Cloudflare** y
 **F-Droid**, siguiendo el *Manual para publicar y distribuir gratis aplicaciones
 Flutter*. La app es GPL-3.0-or-later y no contiene servicios propietarios.
 
 - Paquete: `mx.utng.puntodeventa`
-- Versión: `1.1.0+5`
+- Versión: `1.2.0+6`
 - APK: `build/app/outputs/flutter-apk/app-release.apk` (no se versiona en git)
 - Servidor: `cloudflare/` (Workers + D1) y `server/` (Node.js 24 + `node:sqlite`)
 
@@ -90,7 +90,7 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Guarda una copia con nombre de versión (por ejemplo
-`dist/punto_de_venta-1.1.0.apk`) solo para adjuntarla al Release; `dist/` está
+`dist/punto_de_venta-1.2.0.apk`) solo para adjuntarla al Release; `dist/` está
 ignorado por git.
 
 ## 4. GitHub Releases
@@ -100,12 +100,12 @@ ignorado por git.
 
    ```bash
    git add -A
-   git commit -m "Punto de Venta 1.1.0"
-   git tag -a v1.1.0 -m "Punto de Venta 1.1.0"
+   git commit -m "Punto de Venta 1.2.0"
+   git tag -a v1.2.0 -m "Punto de Venta 1.2.0"
    git push origin master --tags
    ```
 
-3. En GitHub: *Releases → Draft a new release*, elige `v1.1.0`, adjunta el APK
+3. En GitHub: *Releases → Draft a new release*, elige `v1.2.0`, adjunta el APK
    firmado y pega las notas de `CHANGELOG.md`.
 4. No adjuntes keystore, `key.properties`, `punto_venta.db` ni datos de usuarios.
 
