@@ -282,63 +282,14 @@ navegación que el usuario ya conoce. Cada tarjeta de venta conserva su detalle
 expandible y agrega las acciones **REIMPRIMIR**, **DEVOLVER** (si quedan piezas)
 y **CANCELAR** (si no está cancelada).
 
-#### Flujo de búsqueda y filtrado
-
-| Entrada | Salida | Comportamiento esperado |
-|---|---|---|
-| Texto en el buscador (folio, producto, usuario o medio) + retardo de 450 ms | Lista filtrada de ventas | La API consulta folio, producto, usuario y medio de pago con `LIKE` |
-| Botón de periodo (HOY, 7 DÍAS, ESTE MES, TODO o PERSONALIZADO) | Rango de fechas aplicado | Ventas dentro del rango seleccionado |
-| Filtro de medio de pago (EFECTIVO, TARJETA, CARTERA DIGITAL, TRANSFERENCIA) | Ventas de ese medio | Solo ventas con el método de pago elegido |
-| Filtro de estado (TODAS, COMPLETADA, CON DEVOLUCIÓN, CANCELADA) | Ventas con ese estado | Se resuelve con subconsultas sobre los movimientos de origen |
-| Resumen del filtro | Cantidad, total vendido, devuelto y neto cobrado | Se actualiza automáticamente al cambiar filtros |
-
-#### Flujo de devolución parcial
-
-| Entrada | Salida | Comportamiento esperado |
-|---|---|---|
-| Venta seleccionada + productos con piezas disponibles + cantidad por producto + motivo (≥ 3 caracteres) | Movimiento `DEVOLUCION` insertado | Total negativo, detalle con cantidades negativas, stock sumado y reembolso en el corte abierto |
-| Cantidad solicitada mayor a lo disponible | HTTP 409 | Se rechaza con el mensaje «Solo se pueden devolver X pieza(s) de Y» |
-| Venta ya cancelada | HTTP 409 | Se rechaza: «La venta está cancelada y ya no admite devoluciones» |
-
-#### Flujo de cancelación
-
-| Entrada | Salida | Comportamiento esperado |
-|---|---|---|
-| Venta seleccionada + motivo (≥ 3 caracteres) | Movimiento `CANCELACION` insertado | Solo se reembolsa el saldo pendiente (menos lo ya devuelto); stock de piezas restantes sumado |
-| Venta ya cancelada | HTTP 409 | Se rechaza: «La venta ya está cancelada» |
-| Venta ya devuelta por completo | HTTP 409 | Se rechaza: «La venta ya fue devuelta por completo» |
-
 #### Reglas de negocio implementadas
 
 - Una devolución nunca puede superar las piezas vendidas menos las ya devueltas.
 - Una venta cancelada no admite devoluciones ni otra cancelación.
 - Una cancelación solo reembolsa el saldo pendiente; no duplica devoluciones previas.
-- El reembolso se aplica al corte **abierto**; los cortes cerrados quedan inmutables.
+- El reembolso se aplica al corte abierto ; los cortes cerrados quedan inmutables.
 - El stock regresa al inventario en la misma transacción que el movimiento negativo.
 
-#### Modelo de datos
-
-Se agregaron dos columnas a `Venta` (en SQLite y D1, con migración automática para
-bases existentes):
-
-| Campo | Tipo | Uso |
-|---|---|---|
-| `ID_Venta_Origen` | Entero | Folio de la venta que se devuelve o cancela; nulo en ventas normales |
-| `Motivo` | Texto | Razón escrita por el usuario; se muestra en la tarjeta y en el detalle del corte |
-
-`Concepto` puede ser `VENTA`, `DEVOLUCION` o `CANCELACION`; el `Total` es negativo
-en devoluciones y cancelaciones para que la caja y los reportes lo resten de forma
-natural.
-
-### 4. Verificación ejecutada
-
-- `flutter analyze` → **No issues found**
-- `flutter test` → **11 pruebas aprobadas**
-- Prueba de humo del Worker + D1 (`node pruebas.mjs`) → **TODO CORRECTO**: cubre
-  venta, filtros, devolución parcial, cancelación, doble cancelación, devolución
-  sobre cancelada, fecha inválida y permisos de la demo.
-- Migración probada sobre una base con la tabla `Venta` anterior: se agregaron
-  `ID_Venta_Origen` y `Motivo`, y el índice `idx_venta_origen`.
 
 ## 7. Publicación
 
