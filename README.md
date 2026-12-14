@@ -247,10 +247,6 @@ cancelada), los filtros por periodo y la generación del PDF de reimpresión.
 
 ## Mejoras del módulo de ventas
 
-La versión 1.2.0+6 agrega tres mejoras al módulo de ventas: **filtros y búsqueda**,
-**reimpresión de tickets** y **devoluciones y cancelaciones**. A continuación se
-responde la rúbrica de evaluación de la nueva funcionalidad.
-
 ### 1. Necesidad u oportunidad de mejora
 
 El propósito de la aplicación es ser un punto de venta para pequeños comercios:
@@ -259,15 +255,9 @@ mejora, el menú de ventas solo listaba las ventas del día en orden descendente
 sin posibilidad de buscar, reimprimir un comprobante ni corregir una operación
 errónea. Esto genera tres problemas concretos en la operación diaria:
 
-1. **No se puede localizar rápido una operación.** El cajero debe revisar toda
-   la lista para responder «¿qué se vendió?», «¿cuánto se cobró?» o «¿quién lo
-   atendió?» en una fecha determinada.
-2. **No se puede entregar un comprobante sin volver a cobrar.** Si el cliente
-   pierde su ticket, no hay forma de reimprimirlo sin registrar una venta nueva,
-   lo que desajusta el corte de caja.
-3. **No se puede corregir errores sin romper la contabilidad.** Una devolución
-   o cancelación no tiene dónde registrarse; modificar la base de datos a mano
-   borra el historial y deja de ser auditable.
+1. **No se puede localizar rápido una operación.** 
+2. **No se puede entregar un comprobante sin volver a cobrar.** 
+3. **No se puede corregir errores sin romper la contabilidad.**
 
 Esta necesidad es congruente con el propósito de la app, porque una caja que no
 permite buscar, reimprimir ni corregir operaciones no es confiable para un
