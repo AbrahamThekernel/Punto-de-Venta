@@ -282,112 +282,39 @@ navegación que el usuario ya conoce. Cada tarjeta de venta conserva su detalle
 expandible y agrega las acciones **REIMPRIMIR**, **DEVOLVER** (si quedan piezas)
 y **CANCELAR** (si no está cancelada).
 
-#### Flujo de búsqueda y filtrado
+#### Flujo de cortes de caja anteriores
 
 ```
-Buscar folio, producto, usuario o medio
+Entrar a CORTES ANTERIORES
         │
         ▼
 ┌─────────────────────────────────┐
-│  API filtra ventas con LIKE     │
-│  (folio, producto, usuario,     │
-│   medio de pago)                │
+│  Lista de cortes cerrados       │
+│  ordenados por fecha            │
 └─────────────────────────────────┘
         │
         ▼
-Aplicar filtro de periodo
-│  HOY / 7 DÍAS / ESTE MES / TODO
-│  / PERSONALIZADO
-        ▼
-Aplicar filtro de medio de pago
-│  EFECTIVO / TARJETA /
-│  CARTERA DIGITAL / TRANSFERENCIA
-        ▼
-Aplicar filtro de estado
-│  TODAS / COMPLETADA /
-│  CON DEVOLUCIÓN / CANCELADA
-        ▼
-┌─────────────────────────────────┐
-│  Salida: lista filtrada + resumen │
-│  (cantidad, total vendido,      │
-│   devuelto, neto cobrado)       │
-└─────────────────────────────────┘
-```
-
-#### Flujo de devolución parcial
-
-```
-Seleccionar venta en el menú
+Buscar corte por número, fecha o usuario
         │
         ▼
-Pulsar DEVOLVER (solo si quedan piezas)
+Seleccionar un corte
         │
         ▼
 ┌─────────────────────────────────┐
-│  Elegir producto y cantidad     │
-│  (máximo disponible por pieza)  │
-│  + escribir motivo (≥ 3 chars)  │
+│  Detalle del corte:             │
+│  - Resumen y arqueo             │
+│  - Ventas con productos         │
+│  - Totales por medio de pago    │
 └─────────────────────────────────┘
         │
         ▼
-¿Cantidad ≤ disponible?
-        ├─ NO ────────────► HTTP 409: "Solo se pueden devolver X..."
-        │
-        Sí
-        ▼
-¿Venta cancelada?
-        ├─ SÍ ───────────► HTTP 409: ya no admite devoluciones
-        │
-        NO
-        ▼
-┌─────────────────────────────────┐
-│  Insertar movimiento            │
-│  Concepto = DEVOLUCION          │
-│  Total = negativo               │
-│  ID_Venta_Origen = folio original│
-│  Stock = +cantidad              │
-│  Reembolso en corte abierto     │
-└─────────────────────────────────┘
-        │
-        ▼
-Tarjeta cambia a CON DEVOLUCIÓN
-```
-
-#### Flujo de cancelación
-
-```
-Seleccionar venta en el menú
-        │
-        ▼
-Pulsar CANCELAR (solo si no está cancelada)
+Pulsar DESCARGAR PDF
         │
         ▼
 ┌─────────────────────────────────┐
-│  Escribir motivo (≥ 3 chars)    │
+│  Se genera y guarda el reporte  │
+│  PDF del corte                  │
 └─────────────────────────────────┘
-        │
-        ▼
-¿Venta cancelada?
-        ├─ SÍ ───────────► HTTP 409: ya está cancelada
-        │
-        NO
-        ▼
-¿Ya devuelta por completo?
-        ├─ SÍ ───────────► HTTP 409: ya fue devuelta por completo
-        │
-        NO
-        ▼
-┌─────────────────────────────────┐
-│  Insertar movimiento            │
-│  Concepto = CANCELACION         │
-│  Total = saldo pendiente        │
-│  ID_Venta_Origen = folio original│
-│  Stock = +piezas restantes      │
-│  Reembolso en corte abierto     │
-└─────────────────────────────────┘
-        │
-        ▼
-Tarjeta cambia a CANCELADA
 ```
 
 #### Reglas de negocio implementadas
