@@ -33,6 +33,7 @@ VM con Docker en [deploy/oracle/README.md](deploy/oracle/README.md).
 - [Endpoints principales](#4-endpoints-principales)
 - [Compilar y firmar](#5-compilar-y-firmar)
 - [Pruebas](#6-pruevas)
+- [Mejoras del módulo de ventas](#mejoras-del-módulo-de-ventas)
 - [Publicación](#7-publicación)
 - [Capturas](#capturas)
 
@@ -243,6 +244,111 @@ pruebas de modelo cubren la lectura del historial de cortes (totales, arqueo y
 ventas con productos), los estados de venta (completada, con devolución y
 cancelada), los filtros por periodo y la generación del PDF de reimpresión.
 `docs/evidencias/compilacion.txt` conserva una salida de referencia.
+
+## Mejoras del módulo de ventas
+
+La versión 1.2.0+6 agrega tres mejoras al módulo de ventas: **filtros y búsqueda**,
+**reimpresión de tickets** y **devoluciones y cancelaciones**. A continuación se
+responde la rúbrica de evaluación de la nueva funcionalidad.
+
+### 1. Necesidad u oportunidad de mejora
+
+El propósito de la aplicación es ser un punto de venta para pequeños comercios:
+controlar inventario, registrar cobros y llevar el corte de caja. Antes de esta
+mejora, el menú de ventas solo listaba las ventas del día en orden descendente,
+sin posibilidad de buscar, reimprimir un comprobante ni corregir una operación
+errónea. Esto genera tres problemas concretos en la operación diaria:
+
+1. **No se puede localizar rápido una operación.** El cajero debe revisar toda
+   la lista para responder «¿qué se vendió?», «¿cuánto se cobró?» o «¿quién lo
+   atendió?» en una fecha determinada.
+2. **No se puede entregar un comprobante sin volver a cobrar.** Si el cliente
+   pierde su ticket, no hay forma de reimprimirlo sin registrar una venta nueva,
+   lo que desajusta el corte de caja.
+3. **No se puede corregir errores sin romper la contabilidad.** Una devolución
+   o cancelación no tiene dónde registrarse; modificar la base de datos a mano
+   borra el historial y deja de ser auditable.
+
+Esta necesidad es congruente con el propósito de la app, porque una caja que no
+permite buscar, reimprimir ni corregir operaciones no es confiable para un
+pequeño comercio.
+
+### 2. Beneficio para el usuario
+
+- **Ahorro de tiempo:** el buscador y los filtros por periodo, medio de pago y
+  estado encuentran una venta en segundos sin recorrer listas largas.
+- **Mejor servicio al cliente:** la reimpresión entrega una copia exacta del
+  ticket original (folio, fecha, medio, productos y total) sin crear una venta
+  nueva ni tocar el inventario.
+- **Trazabilidad y confianza:** las devoluciones y cancelaciones se guardan como
+  movimientos negativos ligados a la venta original, con motivo y fecha. El stock
+  regresa al inventario, el reembolso se refleja en el corte abierto y los cortes
+  cerrados quedan inmutables como histórico.
+
+### 3. Diseño, flujo, entradas, salidas y comportamiento
+
+La mejora se integra en la pantalla existente **MENÚ DE VENTAS** sin cambiar la
+navegación que el usuario ya conoce. Cada tarjeta de venta conserva su detalle
+expandible y agrega las acciones **REIMPRIMIR**, **DEVOLVER** (si quedan piezas)
+y **CANCELAR** (si no está cancelada).
+
+#### Flujo de búsqueda y filtrado
+
+| Entrada | Salida | Comportamiento esperado |
+|---|---|---|
+| Texto en el buscador (folio, producto, usuario o medio) + retardo de 450 ms | Lista filtrada de ventas | La API consulta folio, producto, usuario y medio de pago con `LIKE` |
+| Botón de periodo (HOY, 7 DÍAS, ESTE MES, TODO o PERSONALIZADO) | Rango de fechas aplicado | Ventas dentro del rango seleccionado |
+| Filtro de medio de pago (EFECTIVO, TARJETA, CARTERA DIGITAL, TRANSFERENCIA) | Ventas de ese medio | Solo ventas con el método de pago elegido |
+| Filtro de estado (TODAS, COMPLETADA, CON DEVOLUCIÓN, CANCELADA) | Ventas con ese estado | Se resuelve con subconsultas sobre los movimientos de origen |
+| Resumen del filtro | Cantidad, total vendido, devuelto y neto cobrado | Se actualiza automáticamente al cambiar filtros |
+
+#### Flujo de devolución parcial
+
+| Entrada | Salida | Comportamiento esperado |
+|---|---|---|
+| Venta seleccionada + productos con piezas disponibles + cantidad por producto + motivo (≥ 3 caracteres) | Movimiento `DEVOLUCION` insertado | Total negativo, detalle con cantidades negativas, stock sumado y reembolso en el corte abierto |
+| Cantidad solicitada mayor a lo disponible | HTTP 409 | Se rechaza con el mensaje «Solo se pueden devolver X pieza(s) de Y» |
+| Venta ya cancelada | HTTP 409 | Se rechaza: «La venta está cancelada y ya no admite devoluciones» |
+
+#### Flujo de cancelación
+
+| Entrada | Salida | Comportamiento esperado |
+|---|---|---|
+| Venta seleccionada + motivo (≥ 3 caracteres) | Movimiento `CANCELACION` insertado | Solo se reembolsa el saldo pendiente (menos lo ya devuelto); stock de piezas restantes sumado |
+| Venta ya cancelada | HTTP 409 | Se rechaza: «La venta ya está cancelada» |
+| Venta ya devuelta por completo | HTTP 409 | Se rechaza: «La venta ya fue devuelta por completo» |
+
+#### Reglas de negocio implementadas
+
+- Una devolución nunca puede superar las piezas vendidas menos las ya devueltas.
+- Una venta cancelada no admite devoluciones ni otra cancelación.
+- Una cancelación solo reembolsa el saldo pendiente; no duplica devoluciones previas.
+- El reembolso se aplica al corte **abierto**; los cortes cerrados quedan inmutables.
+- El stock regresa al inventario en la misma transacción que el movimiento negativo.
+
+#### Modelo de datos
+
+Se agregaron dos columnas a `Venta` (en SQLite y D1, con migración automática para
+bases existentes):
+
+| Campo | Tipo | Uso |
+|---|---|---|
+| `ID_Venta_Origen` | Entero | Folio de la venta que se devuelve o cancela; nulo en ventas normales |
+| `Motivo` | Texto | Razón escrita por el usuario; se muestra en la tarjeta y en el detalle del corte |
+
+`Concepto` puede ser `VENTA`, `DEVOLUCION` o `CANCELACION`; el `Total` es negativo
+en devoluciones y cancelaciones para que la caja y los reportes lo resten de forma
+natural.
+
+### 4. Verificación ejecutada
+
+- `flutter analyze` → **No issues found**
+- `flutter test` → **11 pruebas aprobadas**
+- Prueba de humo del Worker + D1 (`node pruebas.mjs`) → **TODO CORRECTO**: cubre
+  venta, filtros, devolución parcial, cancelación, doble cancelación, devolución
+  sobre cancelada, fecha inválida y permisos de la demo.
+- Migración probada sobre una base con la tabla `Venta` anterior: se agregaron
+  `ID_Venta_Origen` y `Motivo`, y el índice `idx_venta_origen`.
 
 ## 7. Publicación
 
